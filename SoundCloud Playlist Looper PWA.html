@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ff5500">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SC Looper">
+    <title>SoundCloud Playlist Looper (PWA)</title>
+
+    <!-- Preconnect zu SoundCloud Domains für deutlich schnellere Ladezeiten -->
+    <link rel="preconnect" href="https://w.soundcloud.com" crossorigin>
+    <link rel="preconnect" href="https://api-widget.soundcloud.com" crossorigin>
+    <link rel="preconnect" href="https://sndcdn.com" crossorigin>
+
+    <!-- Tailwind CSS für responsives, modernes Dark-UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Offizielle SoundCloud Widget API -->
+    <script src="https://w.soundcloud.com/player/api.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        sc: {
+                            orange: '#ff5500',
+                            hover: '#e64d00',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen flex items-center justify-center p-4 sm:p-6 antialiased selection:bg-sc-orange selection:text-white">
+
+    <!-- Hauptcontainer -->
+    <main class="w-full max-w-2xl bg-zinc-900 border border-zinc-800 rounded-3xl shadow-2xl overflow-hidden">
+
+        <!-- Header -->
+        <header class="px-6 py-5 border-b border-zinc-800/80 flex flex-wrap items-center justify-between gap-3 bg-zinc-900/60">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-sc-orange/15 border border-sc-orange/30 flex items-center justify-center text-sc-orange shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
+                        <path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">SoundCloud Playlist Looper</h1>
+                        <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-full bg-sc-orange/15 text-sc-orange border border-sc-orange/30">PWA</span>
+                    </div>
+                    <p class="text-xs text-zinc-400">Automatischer Durchlauf (1 → 2 → 3) &amp; Hintergrund-Modus</p>
+                </div>
+            </div>
+
+            <!-- Live Status Badge -->
+            <div id="status-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-800 border border-zinc-700/80 text-xs font-medium text-zinc-300">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="status-text">Verbinde Player...</span>
+            </div>
+        </header>
+
+        <!-- Inhaltsbereich -->
+        <div class="p-6 space-y-6">
+
+            <!-- PWA-Installations-Banner -->
+            <div id="pwa-install-bar" class="hidden flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-sc-orange/10 border border-sc-orange/30 text-xs">
+                <div class="space-y-0.5">
+                    <p id="pwa-status-title" class="font-semibold text-white">Als App installieren (PWA)</p>
+                    <p id="pwa-status-desc" class="text-zinc-300">Startet ohne Browser-Leiste und nutzt eigene App-Energieeinstellungen.</p>
+                </div>
+                <button
+                    type="button"
+                    id="install-pwa-btn"
+                    class="px-3.5 py-2 rounded-xl bg-sc-orange hover:bg-sc-hover text-white font-semibold transition-colors cursor-pointer shrink-0"
+                >
+                    Installieren
+                </button>
+            </div>
+
+            <!-- Hintergrund-Schutz Statusleiste -->
+            <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-zinc-950/80 border border-zinc-800/90 text-xs">
+                <div class="flex items-center gap-2.5">
+                    <span id="bg-guard-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="bg-guard-text" class="text-zinc-300 font-medium">Audio Keep-Alive: Wartet auf ersten Klick</span>
+                </div>
+
+                <!-- Optionaler Bildschirm-Wachhalte-Schalter (Wake Lock API) -->
+                <div class="flex items-center gap-2.5">
+                    <span class="text-zinc-400 font-medium">Bildschirm wach halten</span>
+                    <button
+                        type="button"
+                        id="wakelock-toggle"
+                        role="switch"
+                        aria-checked="false"
+                        aria-label="Bildschirm wach halten umschalten"
+                        class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-zinc-700 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-sc-orange/40"
+                    >
+                        <span id="wakelock-knob" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out translate-x-0"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- URL Eingabe Formular -->
+            <form id="url-form" class="space-y-2.5">
+                <label for="sc-url-input" class="block text-sm font-medium text-zinc-300">
+                    Öffentliche SoundCloud-URL hinzufügen
+                </label>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input
+                        type="url"
+                        id="sc-url-input"
+                        required
+                        placeholder="https://soundcloud.com/kuenstler/track-name"
+                        class="flex-1 bg-zinc-950 border border-zinc-700/80 focus:border-sc-orange focus:ring-2 focus:ring-sc-orange/25 rounded-2xl px-4 py-3 text-sm text-white placeholder-zinc-500 outline-none transition-all"
+                    >
+                    <button
+                        type="submit"
+                        class="bg-sc-orange hover:bg-sc-hover active:scale-[0.99] text-white font-semibold text-sm px-6 py-3 rounded-2xl transition-all shadow-lg shadow-sc-orange/20 flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                        </svg>
+                        <span>Hinzufügen</span>
+                    </button>
+                </div>
+                <!-- Status-Banner / Nachrichtenbox -->
+                <div id="message-box" class="hidden rounded-xl px-4 py-2.5 text-xs font-medium transition-all"></div>
+            </form>
+
+            <!-- Einziger dauerhafter SoundCloud Widget Container -->
+            <div id="player-stage" class="relative h-[166px] rounded-2xl overflow-hidden bg-zinc-950 border border-zinc-800 shadow-inner">
+                <iframe
+                    id="sc-widget"
+                    width="100%"
+                    height="166"
+                    scrolling="no"
+                    frameborder="no"
+                    allow="autoplay"
+                    src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/forss/flickermood&color=%23ff5500&auto_play=false&visual=false&buying=false&liking=false&download=false&sharing=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false"
+                    class="w-full h-full block"
+                ></iframe>
+            </div>
+
+            <!-- Steuerungsleiste -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+
+                <!-- Transport-Steuerung: Zurück / Play-Pause / Weiter -->
+                <div class="bg-zinc-950/70 border border-zinc-800/90 rounded-2xl p-3 flex items-center justify-between gap-2">
+                    <button
+                        type="button"
+                        id="prev-track-btn"
+                        title="Vorheriger Track"
+                        class="flex-1 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 flex items-center justify-center transition-all cursor-pointer"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/>
+                        </svg>
+                    </button>
+
+                    <button
+                        type="button"
+                        id="play-pause-btn"
+                        title="Abspielen / Pausieren"
+                        class="flex-1 py-2.5 rounded-xl bg-sc-orange hover:bg-sc-hover text-white flex items-center justify-center shadow-md shadow-sc-orange/20 transition-all cursor-pointer"
+                    >
+                        <svg id="icon-play" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                            <polygon points="6 4 20 12 6 20 6 4"/>
+                        </svg>
+                        <svg id="icon-pause" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor">
+                            <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
+                        </svg>
+                    </button>
+
+                    <button
+                        type="button"
+                        id="next-track-btn"
+                        title="Nächster Track"
+                        class="flex-1 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 flex items-center justify-center transition-all cursor-pointer"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Gesamt-Durchläufe Zähler -->
+                <div class="bg-zinc-950/70 border border-zinc-800/90 rounded-2xl p-4 flex items-center justify-between">
+                    <div>
+                        <span class="block text-xs text-zinc-400 font-medium">Durchläufe</span>
+                        <span id="loop-counter" class="text-lg font-bold text-white tabular-nums">0</span>
+                    </div>
+                    <button
+                        type="button"
+                        id="reset-counter-btn"
+                        class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300 transition-colors cursor-pointer"
+                    >
+                        Reset
+                    </button>
+                </div>
+
+                <!-- Wiedergabe-Modus Toggle (Playlist 1 -> 2 -> 3 vs. Einzel-Loop) -->
+                <div class="bg-zinc-950/70 border border-zinc-800/90 rounded-2xl p-4 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="block text-xs text-zinc-400 font-medium">Modus</span>
+                        <span id="single-loop-label" class="block text-xs sm:text-sm font-semibold text-sky-400 truncate">Playlist 1 → 2 → 3</span>
+                    </div>
+                    <button
+                        type="button"
+                        id="single-loop-toggle"
+                        role="switch"
+                        aria-checked="false"
+                        aria-label="Zwischen Playlist-Reihe und Einzel-Loop umschalten"
+                        class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-zinc-700 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-sc-orange/40"
+                    >
+                        <span id="single-loop-knob" class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out translate-x-0"></span>
+                    </button>
+                </div>
+
+                <!-- Playlist-Endlosschleife Toggle -->
+                <div class="bg-zinc-950/70 border border-zinc-800/90 rounded-2xl p-4 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="block text-xs text-zinc-400 font-medium">Playlist-Loop</span>
+                        <span id="repeat-state-label" class="block text-xs sm:text-sm font-semibold text-emerald-400 truncate">Aktiviert</span>
+                    </div>
+                    <button
+                        type="button"
+                        id="auto-repeat-toggle"
+                        role="switch"
+                        aria-checked="true"
+                        aria-label="Playlist-Endlosschleife umschalten"
+                        class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-sc-orange transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-sc-orange/40"
+                    >
+                        <span id="toggle-knob" class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out translate-x-5"></span>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Playlist Warteschlange & Export/Import -->
+            <div class="bg-zinc-950/70 border border-zinc-800/90 rounded-2xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                        <span>Warteschlange</span>
+                        <span id="playlist-count" class="px-2 py-0.5 text-xs rounded-full bg-zinc-800 text-zinc-400">1</span>
+                    </h2>
+
+                    <div class="flex items-center gap-2">
+                        <button
+                            type="button"
+                            id="export-playlist-btn"
+                            class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/80 text-xs font-medium text-zinc-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-sc-orange" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            <span>Export (JSON)</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            id="import-playlist-btn"
+                            class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/80 text-xs font-medium text-zinc-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-sc-orange" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+                            </svg>
+                            <span>Import</span>
+                        </button>
+
+                        <input type="file" id="import-file-input" accept=".json,application/json" class="hidden">
+                    </div>
+                </div>
+
+                <ul id="playlist-container" class="space-y-2 max-h-60 overflow-y-auto pr-1"></ul>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        /**
+         * Registriert Web App Manifest + Service Worker dynamisch, wenn die Seite
+         * über HTTPS, HTTP oder localhost aufgerufen wird (PWA-Unterstützung).
+         */
+        function setupDynamicPwa() {
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+                <rect width="192" height="192" rx="44" fill="#18181b"/>
+                <circle cx="96" cy="96" r="64" fill="#ff5500" fill-opacity="0.16" stroke="#ff5500" stroke-width="6"/>
+                <path d="M62 76h54l-14-14M130 116H76l14 14" stroke="#ff5500" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            </svg>`;
+            const iconDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+            const appleIconLink = document.createElement('link');
+            appleIconLink.rel = 'apple-touch-icon';
+            appleIconLink.href = iconDataUrl;
+            document.head.appendChild(appleIconLink);
+
+            const isSecureOrLocal =
+                location.protocol === 'https:' ||
+                location.protocol === 'http:' ||
+                location.hostname === 'localhost' ||
+                location.hostname === '127.0.0.1';
+
+            if (isSecureOrLocal) {
+                const manifestObj = {
+                    name: 'SoundCloud Playlist Looper',
+                    short_name: 'SC Looper',
+                    description: 'Automatischer Playlist-Looper und Hintergrund-Player für SoundCloud',
+                    start_url: location.href,
+                    scope: './',
+                    display: 'standalone',
+                    background_color: '#09090b',
+                    theme_color: '#ff5500',
+                    icons: [
+                        {
+                            src: iconDataUrl,
+                            sizes: '192x192',
+                            type: 'image/svg+xml',
+                            purpose: 'any maskable'
+                        }
+                    ]
+                };
+
+                try {
+                    const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                    const manifestUrl = URL.createObjectURL(manifestBlob);
+                    const manifestLink = document.createElement('link');
+                    manifestLink.rel = 'manifest';
+                    manifestLink.href = manifestUrl;
+                    document.head.appendChild(manifestLink);
+                } catch (err) {
+                    console.warn('Manifest konnte nicht erzeugt werden:', err);
+                }
+
+                if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+                    const swCode = `
+                        const CACHE_NAME = 'sc-playlist-looper-pwa-v1';
+                        self.addEventListener('install', (event) => {
+                            self.skipWaiting();
+                        });
+                        self.addEventListener('activate', (event) => {
+                            event.waitUntil(self.clients.claim());
+                        });
+                        self.addEventListener('fetch', (event) => {
+                            if (event.request.method !== 'GET') return;
+                            const url = new URL(event.request.url);
+                            if (url.origin === self.location.origin) {
+                                event.respondWith(
+                                    fetch(event.request).catch(() => caches.match(event.request))
+                                );
+                            }
+                        });
+                    `;
+                    try {
+                        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                        const swUrl = URL.createObjectURL(swBlob);
+                        navigator.serviceWorker.register(swUrl).catch((err) => {
+                            console.warn('Service Worker Registrierung fehlgeschlagen:', err);
+                        });
+                    } catch (err) {
+                        console.warn('Service Worker Blob fehlgeschlagen:', err);
+                    }
+                }
+            }
+        }
+
+        setupDynamicPwa();
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const STORAGE_KEY = 'sc_playlist_looper_pwa_v1';
+            const DEFAULT_TRACK = {
+                url: 'https://soundcloud.com/forss/flickermood',
+                title: 'Forss - Flickermood',
+                artist: 'Forss',
+                artwork: ''
+            };
+
+            const PERSISTENT_WIDGET_OPTIONS = {
+                color: '#ff5500',
+                visual: false,
+                buying: false,
+                liking: false,
+                download: false,
+                sharing: false,
+                hide_related: true,
+                show_comments: false,
+                show_user: true,
+                show_reposts: false,
+                show_teaser: false
+            };
+
+            // DOM-Referenzen
+            const iframeElement = document.getElementById('sc-widget');
+            const urlForm = document.getElementById('url-form');
+            const urlInput = document.getElementById('sc-url-input');
+            const messageBox = document.getElementById('message-box');
+
+            const pwaInstallBar = document.getElementById('pwa-install-bar');
+            const pwaStatusTitle = document.getElementById('pwa-status-title');
+            const pwaStatusDesc = document.getElementById('pwa-status-desc');
+            const installPwaBtn = document.getElementById('install-pwa-btn');
+
+            const statusText = document.getElementById('status-text');
+            const statusDot = document.getElementById('status-dot');
+
+            const bgGuardDot = document.getElementById('bg-guard-dot');
+            const bgGuardText = document.getElementById('bg-guard-text');
+            const wakeLockToggle = document.getElementById('wakelock-toggle');
+            const wakeLockKnob = document.getElementById('wakelock-knob');
+
+            const prevTrackBtn = document.getElementById('prev-track-btn');
+            const playPauseBtn = document.getElementById('play-pause-btn');
+            const iconPlay = document.getElementById('icon-play');
+            const iconPause = document.getElementById('icon-pause');
+            const nextTrackBtn = document.getElementById('next-track-btn');
+
+            const loopCounterDisplay = document.getElementById('loop-counter');
+            const resetCounterBtn = document.getElementById('reset-counter-btn');
+
+            const singleLoopToggle = document.getElementById('single-loop-toggle');
+            const singleLoopKnob = document.getElementById('single-loop-knob');
+            const singleLoopLabel = document.getElementById('single-loop-label');
+
+            const autoRepeatToggle = document.getElementById('auto-repeat-toggle');
+            const toggleKnob = document.getElementById('toggle-knob');
+            const repeatStateLabel = document.getElementById('repeat-state-label');
+
+            const playlistContainer = document.getElementById('playlist-container');
+            const playlistCount = document.getElementById('playlist-count');
+            const exportPlaylistBtn = document.getElementById('export-playlist-btn');
+            const importPlaylistBtn = document.getElementById('import-playlist-btn');
+            const importFileInput = document.getElementById('import-file-input');
+
+            // PWA-Installationszustand
+            let deferredInstallPrompt = null;
+            const isStandalone =
+                window.matchMedia('(display-mode: standalone)').matches ||
+                window.navigator.standalone === true;
+
+            function initPwaInstallUi() {
+                if (isStandalone) {
+                    pwaInstallBar.classList.remove('hidden');
+                    pwaInstallBar.classList.add('flex');
+                    pwaStatusTitle.textContent = 'PWA aktiv (App-Modus)';
+                    pwaStatusDesc.textContent = 'Läuft im eigenen App-Fenster. Für stabilen Hintergrund-Loop Energiesparmodus für den Browser/App prüfen.';
+                    installPwaBtn.classList.add('hidden');
+                    return;
+                }
+
+                const isHttpOrHttps =
+                    location.protocol === 'https:' ||
+                    location.protocol === 'http:' ||
+                    location.hostname === 'localhost' ||
+                    location.hostname === '127.0.0.1';
+
+                if (!isHttpOrHttps) {
+                    pwaInstallBar.classList.remove('hidden');
+                    pwaInstallBar.classList.add('flex');
+                    pwaStatusTitle.textContent = 'Lokaler Datei-Modus (content:// oder file://)';
+                    pwaStatusDesc.textContent = 'Für vollständige PWA- und Wake-Lock-Unterstützung die Datei über HTTPS oder HTTP öffnen.';
+                    installPwaBtn.textContent = 'Hinweis';
+                    installPwaBtn.addEventListener('click', () => {
+                        showMessage('Öffne die Datei über HTTPS oder einen lokalen HTTP-Server, um PWA- und Wake-Lock-Funktionen voll zu nutzen.', 'info');
+                    });
+                }
+            }
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                pwaInstallBar.classList.remove('hidden');
+                pwaInstallBar.classList.add('flex');
+                pwaStatusTitle.textContent = 'Als App installieren (PWA)';
+                pwaStatusDesc.textContent = 'Fügt den SoundCloud Looper deinem Startbildschirm hinzu.';
+                installPwaBtn.classList.remove('hidden');
+                installPwaBtn.textContent = 'Installieren';
+            });
+
+            installPwaBtn.addEventListener('click', async () => {
+                if (!deferredInstallPrompt) return;
+                try {
+                    deferredInstallPrompt.prompt();
+                    const { outcome } = await deferredInstallPrompt.userChoice;
+                    deferredInstallPrompt = null;
+                    if (outcome === 'accepted') {
+                        showMessage('PWA wurde installiert!', 'success');
+                        pwaInstallBar.classList.add('hidden');
+                    }
+                } catch (err) {
+                    console.warn('PWA-Installation abgebrochen:', err);
+                }
+            });
+
+            window.addEventListener('appinstalled', () => {
+                pwaInstallBar.classList.remove('hidden');
+                pwaInstallBar.classList.add('flex');
+                pwaStatusTitle.textContent = 'PWA installiert';
+                pwaStatusDesc.textContent = 'Der SoundCloud Looper kann jetzt direkt über das App-Icon gestartet werden.';
+                installPwaBtn.classList.add('hidden');
+            });
+
+            // Player- & Hintergrundzustand
+            let widget = null;
+            let isWidgetReady = false;
+            let loadedUrl = DEFAULT_TRACK.url;
+            let loadToken = 0;
+            let pendingCommands = [];
+
+            let isPlaying = false;
+            let isSingleSongLoop = false;
+            let isAutoRepeatEnabled = true;
+            let isAdvancing = false;
+            let advanceLockTimer = null;
+            let watchdogInterval = null;
+            let currentDurationMs = 0;
+
+            let loopCount = 0;
+            let currentTrackIndex = 0;
+            let messageTimeout = null;
+            let playlist = loadPlaylistFromStorage();
+
+            // Lautloser Web-Audio-Keep-Alive-Oszillator (Gain 0.00001)
+            let audioCtx = null;
+            let silentOscillator = null;
+            let isKeepAliveActive = false;
+
+            // Screen Wake Lock
+            let wakeLockSentinel = null;
+            let isWakeLockDesired = false;
+
+            function loadPlaylistFromStorage() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed) && parsed.length > 0) {
+                            const valid = parsed.filter(
+                                (item) => item && typeof item.url === 'string' && isValidSoundCloudUrl(item.url)
+                            );
+                            if (valid.length > 0) {
+                                return valid.map((item) => ({
+                                    url: item.url.trim(),
+                                    title: typeof item.title === 'string' && item.title.trim()
+                                        ? item.title.trim()
+                                        : extractSlugTitle(item.url),
+                                    artist: typeof item.artist === 'string' && item.artist.trim()
+                                        ? item.artist.trim()
+                                        : extractArtistFromUrl(item.url),
+                                    artwork: typeof item.artwork === 'string' ? item.artwork.trim() : ''
+                                }));
+                            }
+                        }
+                    }
+                } catch (err) {
+                    console.warn('Konnte Playlist nicht aus localStorage laden:', err);
+                }
+                return [{ ...DEFAULT_TRACK }];
+            }
+
+            function savePlaylistToStorage() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(playlist));
+                } catch (err) {
+                    console.warn('Konnte Playlist nicht im localStorage speichern:', err);
+                }
+            }
+
+            function isValidSoundCloudUrl(urlString) {
+                try {
+                    const parsed = new URL(urlString.trim());
+                    return (
+                        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+                        (parsed.hostname === 'soundcloud.com' ||
+                            parsed.hostname === 'www.soundcloud.com' ||
+                            parsed.hostname === 'm.soundcloud.com') &&
+                        parsed.pathname.length > 1
+                    );
+                } catch {
+                    return false;
+                }
+            }
+
+            function extractArtistFromUrl(urlString) {
+                try {
+                    const parsed = new URL(urlString.trim());
+                    const parts = parsed.pathname.split('/').filter(Boolean);
+                    if (parts.length >= 1) {
+                        return capitalizeWords(decodeURIComponent(parts[0]).replace(/[-_]+/g, ' '));
+                    }
+                } catch {}
+                return 'SoundCloud';
+            }
+
+            function extractSlugTitle(urlString) {
+                try {
+                    const parsed = new URL(urlString.trim());
+                    const parts = parsed.pathname.split('/').filter(Boolean);
+                    if (parts.length >= 2) {
+                        const artist = decodeURIComponent(parts[0]).replace(/[-_]+/g, ' ');
+                        const track = decodeURIComponent(parts[1]).replace(/[-_]+/g, ' ');
+                        return `${capitalizeWords(artist)} - ${capitalizeWords(track)}`;
+                    }
+                } catch {}
+                return urlString;
+            }
+
+            function capitalizeWords(str) {
+                return str.replace(/\b\w/g, (char) => char.toUpperCase());
+            }
+
+            function truncateText(str, maxLength) {
+                if (!str) return '';
+                return str.length > maxLength ? str.slice(0, maxLength - 1) + '…' : str;
+            }
+
+            function updateBackgroundGuardStatus() {
+                const hasMediaSession = 'mediaSession' in navigator;
+                if (isKeepAliveActive) {
+                    bgGuardDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                    bgGuardText.textContent = hasMediaSession
+                        ? 'Audio Keep-Alive: Aktiv (MediaSession bereit)'
+                        : 'Audio Keep-Alive: Aktiv';
+                } else {
+                    bgGuardDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                    bgGuardText.textContent = 'Audio Keep-Alive: Wartet auf ersten Klick';
+                }
+            }
+
+            function ensureSilentAudioKeepAlive() {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+
+                    if (!audioCtx) {
+                        audioCtx = new AudioContextClass();
+                        const gainNode = audioCtx.createGain();
+                        gainNode.gain.value = 0.00001;
+                        gainNode.connect(audioCtx.destination);
+
+                        silentOscillator = audioCtx.createOscillator();
+                        silentOscillator.type = 'sine';
+                        silentOscillator.frequency.value = 30;
+                        silentOscillator.connect(gainNode);
+                        silentOscillator.start();
+                    }
+
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume().catch(() => {});
+                    }
+
+                    isKeepAliveActive = true;
+                    updateBackgroundGuardStatus();
+                } catch (err) {
+                    console.warn('Silent Audio Keep-Alive konnte nicht gestartet werden:', err);
+                }
+            }
+
+            function updateMediaSessionMetadata(track) {
+                if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined' || !track) return;
+
+                try {
+                    const artworkList = track.artwork
+                        ? [{ src: track.artwork, sizes: '500x500', type: 'image/jpeg' }]
+                        : [];
+
+                    navigator.mediaSession.metadata = new MediaMetadata({
+                        title: track.title || 'SoundCloud Track',
+                        artist: track.artist || extractArtistFromUrl(track.url),
+                        album: `SoundCloud Playlist (${currentTrackIndex + 1}/${playlist.length})`,
+                        artwork: artworkList
+                    });
+                } catch (err) {
+                    console.warn('MediaMetadata Update fehlgeschlagen:', err);
+                }
+            }
+
+            function setMediaSessionPlaybackState(state) {
+                if (!('mediaSession' in navigator)) return;
+                try {
+                    navigator.mediaSession.playbackState = state;
+                } catch {}
+            }
+
+            function setupMediaSessionHandlers() {
+                if (!('mediaSession' in navigator)) return;
+
+                const handlers = [
+                    ['play', () => {
+                        ensureSilentAudioKeepAlive();
+                        runOnWidget((w) => w.play());
+                    }],
+                    ['pause', () => {
+                        runOnWidget((w) => w.pause());
+                    }],
+                    ['previoustrack', () => {
+                        ensureSilentAudioKeepAlive();
+                        handlePrevTrack();
+                    }],
+                    ['nexttrack', () => {
+                        ensureSilentAudioKeepAlive();
+                        advanceToNextTrack(false);
+                    }],
+                    ['seekto', (details) => {
+                        if (details && typeof details.seekTime === 'number') {
+                            runOnWidget((w) => w.seekTo(details.seekTime * 1000));
+                        }
+                    }]
+                ];
+
+                handlers.forEach(([action, handler]) => {
+                    try {
+                        navigator.mediaSession.setActionHandler(action, handler);
+                    } catch {}
+                });
+            }
+
+            async function applyWakeLockState(enable) {
+                isWakeLockDesired = enable;
+                wakeLockToggle.setAttribute('aria-checked', String(enable));
+
+                if (enable) {
+                    wakeLockToggle.classList.remove('bg-zinc-700');
+                    wakeLockToggle.classList.add('bg-sc-orange');
+                    wakeLockKnob.classList.remove('translate-x-0');
+                    wakeLockKnob.classList.add('translate-x-5');
+
+                    if (!('wakeLock' in navigator)) {
+                        showMessage('Wake Lock wird von diesem Browser nicht unterstützt.', 'info');
+                        return;
+                    }
+
+                    try {
+                        wakeLockSentinel = await navigator.wakeLock.request('screen');
+                        wakeLockSentinel.addEventListener('release', () => {
+                            wakeLockSentinel = null;
+                        });
+                        showMessage('Bildschirm bleibt während der Wiedergabe wach.', 'success');
+                    } catch (err) {
+                        console.warn('Wake Lock Anfrage abgelehnt:', err);
+                        showMessage('Bildschirm konnte nicht wach gehalten werden (z. B. Energiesparmodus, lokaler Dateipfad oder Browser-Einschränkung).', 'info');
+                    }
+                } else {
+                    wakeLockToggle.classList.remove('bg-sc-orange');
+                    wakeLockToggle.classList.add('bg-zinc-700');
+                    wakeLockKnob.classList.remove('translate-x-5');
+                    wakeLockKnob.classList.add('translate-x-0');
+
+                    if (wakeLockSentinel) {
+                        try {
+                            await wakeLockSentinel.release();
+                        } catch {}
+                        wakeLockSentinel = null;
+                    }
+                    showMessage('Bildschirm-Wachhalten deaktiviert.', 'info');
+                }
+            }
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && isWakeLockDesired && !wakeLockSentinel) {
+                    applyWakeLockState(true);
+                }
+            });
+
+            function runOnWidget(commandFn) {
+                if (isWidgetReady && widget) {
+                    commandFn(widget);
+                } else {
+                    pendingCommands.push(commandFn);
+                }
+            }
+
+            function flushPendingCommands() {
+                while (pendingCommands.length > 0 && isWidgetReady && widget) {
+                    const cmd = pendingCommands.shift();
+                    try {
+                        cmd(widget);
+                    } catch (err) {
+                        console.error('Fehler beim Ausführen eines gepufferten Befehls:', err);
+                    }
+                }
+            }
+
+            function syncPlayPauseUI(playingState) {
+                isPlaying = Boolean(playingState);
+                if (isPlaying) {
+                    iconPlay.classList.add('hidden');
+                    iconPause.classList.remove('hidden');
+                    setMediaSessionPlaybackState('playing');
+                } else {
+                    iconPause.classList.add('hidden');
+                    iconPlay.classList.remove('hidden');
+                    setMediaSessionPlaybackState('paused');
+                }
+            }
+
+            function updateStatus(text, state = 'ready') {
+                statusText.textContent = text;
+                statusDot.className = 'w-2 h-2 rounded-full';
+
+                switch (state) {
+                    case 'playing':
+                        statusDot.classList.add('bg-emerald-400', 'animate-pulse');
+                        break;
+                    case 'paused':
+                        statusDot.classList.add('bg-amber-400');
+                        break;
+                    case 'loading':
+                        statusDot.classList.add('bg-amber-400', 'animate-pulse');
+                        break;
+                    case 'error':
+                        statusDot.classList.add('bg-red-500');
+                        break;
+                    default:
+                        statusDot.classList.add('bg-sky-400');
+                }
+            }
+
+            function showMessage(text, type = 'info') {
+                clearTimeout(messageTimeout);
+                messageBox.textContent = text;
+                messageBox.className = 'rounded-xl px-4 py-2.5 text-xs font-medium transition-all border';
+
+                if (type === 'error') {
+                    messageBox.classList.add('bg-red-500/15', 'text-red-300', 'border-red-500/30');
+                } else if (type === 'success') {
+                    messageBox.classList.add('bg-emerald-500/15', 'text-emerald-300', 'border-emerald-500/30');
+                } else {
+                    messageBox.classList.add('bg-zinc-800', 'text-zinc-300', 'border-zinc-700');
+                }
+
+                messageTimeout = setTimeout(() => {
+                    messageBox.classList.add('hidden');
+                }, 4500);
+            }
+
+            function syncCurrentTrackMetadata(trackIndex) {
+                if (!widget) return;
+                try {
+                    widget.getDuration((dur) => {
+                        if (typeof dur === 'number' && dur > 0) {
+                            currentDurationMs = dur;
+                        }
+                    });
+                } catch {}
+
+                try {
+                    widget.getCurrentSound((sound) => {
+                        const target = playlist[trackIndex];
+                        if (!target) return;
+
+                        if (sound) {
+                            if (sound.title) {
+                                target.title = sound.title;
+                            }
+                            if (sound.user && sound.user.username) {
+                                target.artist = sound.user.username;
+                            }
+                            if (sound.artwork_url) {
+                                target.artwork = sound.artwork_url.replace('-large', '-t500x500');
+                            }
+                            savePlaylistToStorage();
+                            renderPlaylist();
+                        }
+
+                        updateMediaSessionMetadata(target);
+                    });
+                } catch {}
+            }
+
+            function playTrackAtIndex(index, shouldPlay = true) {
+                if (index < 0 || index >= playlist.length) return;
+
+                currentTrackIndex = index;
+                currentDurationMs = 0;
+                const targetTrack = playlist[currentTrackIndex];
+                renderPlaylist();
+                updateMediaSessionMetadata(targetTrack);
+
+                if (shouldPlay) {
+                    ensureSilentAudioKeepAlive();
+                }
+
+                if (loadedUrl === targetTrack.url && isWidgetReady) {
+                    runOnWidget((w) => {
+                        w.seekTo(0);
+                        if (shouldPlay) {
+                            w.play();
+                            syncPlayPauseUI(true);
+                            updateStatus('Spielt: ' + truncateText(targetTrack.title, 22), 'playing');
+                        } else {
+                            w.pause();
+                            syncPlayPauseUI(false);
+                            updateStatus('Bereit: ' + truncateText(targetTrack.title, 22), 'ready');
+                        }
+                    });
+                    return;
+                }
+
+                updateStatus('Lade Track...', 'loading');
+
+                runOnWidget((w) => {
+                    const token = ++loadToken;
+                    isWidgetReady = false;
+                    loadedUrl = targetTrack.url;
+
+                    w.load(targetTrack.url, {
+                        ...PERSISTENT_WIDGET_OPTIONS,
+                        auto_play: shouldPlay,
+                        callback: () => {
+                            if (loadToken !== token) return;
+                            isWidgetReady = true;
+
+                            if (shouldPlay) {
+                                w.play();
+                                syncPlayPauseUI(true);
+                            } else {
+                                syncPlayPauseUI(false);
+                            }
+
+                            syncCurrentTrackMetadata(currentTrackIndex);
+                            const activeTitle = playlist[currentTrackIndex]?.title || 'Track';
+                            updateStatus(
+                                (shouldPlay ? 'Spielt: ' : 'Bereit: ') + truncateText(activeTitle, 22),
+                                shouldPlay ? 'playing' : 'ready'
+                            );
+                            flushPendingCommands();
+                        }
+                    });
+                });
+            }
+
+            function advanceToNextTrack(fromAutoEnd = false) {
+                if (fromAutoEnd) {
+                    if (isAdvancing) return;
+                    isAdvancing = true;
+                    clearTimeout(advanceLockTimer);
+                    advanceLockTimer = setTimeout(() => {
+                        isAdvancing = false;
+                    }, 2000);
+
+                    loopCount += 1;
+                    loopCounterDisplay.textContent = String(loopCount);
+                } else {
+                    isAdvancing = false;
+                    clearTimeout(advanceLockTimer);
+                }
+
+                if (fromAutoEnd && isSingleSongLoop) {
+                    runOnWidget((w) => {
+                        w.seekTo(0);
+                        w.play();
+                    });
+                    return;
+                }
+
+                if (playlist.length === 1) {
+                    if (fromAutoEnd && !isAutoRepeatEnabled) {
+                        syncPlayPauseUI(false);
+                        updateStatus('Beendet', 'paused');
+                        return;
+                    }
+                    runOnWidget((w) => {
+                        w.seekTo(0);
+                        w.play();
+                    });
+                    return;
+                }
+
+                const nextIndex = currentTrackIndex + 1;
+                if (nextIndex < playlist.length) {
+                    playTrackAtIndex(nextIndex, true);
+                } else if (isAutoRepeatEnabled) {
+                    playTrackAtIndex(0, true);
+                } else {
+                    syncPlayPauseUI(false);
+                    updateStatus('Playlist beendet', 'paused');
+                }
+            }
+
+            function handlePrevTrack() {
+                isAdvancing = false;
+                clearTimeout(advanceLockTimer);
+
+                if (playlist.length === 1) {
+                    runOnWidget((w) => {
+                        w.seekTo(0);
+                        w.play();
+                    });
+                    return;
+                }
+                const prevIndex = currentTrackIndex - 1 >= 0 ? currentTrackIndex - 1 : playlist.length - 1;
+                playTrackAtIndex(prevIndex, true);
+            }
+
+            function startBackgroundWatchdog() {
+                clearInterval(watchdogInterval);
+                watchdogInterval = setInterval(() => {
+                    if (!isPlaying || !isWidgetReady || !widget || isAdvancing) return;
+
+                    try {
+                        widget.getDuration((dur) => {
+                            if (typeof dur === 'number' && dur > 0) {
+                                currentDurationMs = dur;
+                            }
+                            if (currentDurationMs <= 0) return;
+
+                            widget.getPosition((pos) => {
+                                if (typeof pos === 'number' && currentDurationMs > 0) {
+                                    const remainingMs = currentDurationMs - pos;
+                                    if (remainingMs <= 750 || pos / currentDurationMs >= 0.995) {
+                                        advanceToNextTrack(true);
+                                    }
+                                }
+                            });
+                        });
+                    } catch {}
+                }, 900);
+            }
+
+            function moveTrack(index, direction) {
+                const targetIndex = index + direction;
+                if (targetIndex < 0 || targetIndex >= playlist.length) return;
+
+                const currentUrl = playlist[currentTrackIndex]?.url;
+                const [movedItem] = playlist.splice(index, 1);
+                playlist.splice(targetIndex, 0, movedItem);
+
+                const newCurrentIdx = playlist.findIndex((t) => t.url === currentUrl);
+                if (newCurrentIdx !== -1) {
+                    currentTrackIndex = newCurrentIdx;
+                }
+
+                savePlaylistToStorage();
+                renderPlaylist();
+                updateMediaSessionMetadata(playlist[currentTrackIndex]);
+            }
+
+            function renderPlaylist() {
+                playlistCount.textContent = String(playlist.length);
+                playlistContainer.innerHTML = '';
+
+                playlist.forEach((track, index) => {
+                    const isActive = index === currentTrackIndex;
+
+                    const li = document.createElement('li');
+                    li.className = `flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-xs transition-all ${
+                        isActive
+                            ? 'bg-sc-orange/15 border-sc-orange/40 text-white'
+                            : 'bg-zinc-900/80 border-zinc-800/80 text-zinc-300 hover:bg-zinc-800/80'
+                    }`;
+
+                    const playTrigger = document.createElement('button');
+                    playTrigger.type = 'button';
+                    playTrigger.className = 'flex items-center gap-2.5 flex-1 text-left min-w-0 cursor-pointer';
+
+                    const badge = document.createElement('span');
+                    badge.className = `w-5 h-5 rounded-lg flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                        isActive ? 'bg-sc-orange text-white' : 'bg-zinc-800 text-zinc-400'
+                    }`;
+                    badge.textContent = String(index + 1);
+
+                    const titleSpan = document.createElement('span');
+                    titleSpan.className = 'truncate font-medium';
+                    titleSpan.textContent = track.title;
+
+                    playTrigger.appendChild(badge);
+                    playTrigger.appendChild(titleSpan);
+
+                    if (isActive) {
+                        const activeTag = document.createElement('span');
+                        activeTag.className = 'px-2 py-0.5 rounded-md bg-sc-orange/25 text-sc-orange border border-sc-orange/30 text-[10px] font-semibold shrink-0';
+                        activeTag.textContent = 'Aktiv';
+                        playTrigger.appendChild(activeTag);
+                    }
+
+                    playTrigger.addEventListener('click', () => {
+                        ensureSilentAudioKeepAlive();
+                        playTrackAtIndex(index, true);
+                    });
+
+                    const actions = document.createElement('div');
+                    actions.className = 'flex items-center gap-0.5 shrink-0';
+
+                    const upBtn = document.createElement('button');
+                    upBtn.type = 'button';
+                    upBtn.title = 'Nach oben verschieben';
+                    upBtn.disabled = index === 0;
+                    upBtn.className = `p-1.5 rounded-lg transition-colors ${
+                        index === 0 ? 'text-zinc-700 cursor-not-allowed' : 'text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer'
+                    }`;
+                    upBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`;
+                    upBtn.addEventListener('click', () => moveTrack(index, -1));
+
+                    const downBtn = document.createElement('button');
+                    downBtn.type = 'button';
+                    downBtn.title = 'Nach unten verschieben';
+                    downBtn.disabled = index === playlist.length - 1;
+                    downBtn.className = `p-1.5 rounded-lg transition-colors ${
+                        index === playlist.length - 1 ? 'text-zinc-700 cursor-not-allowed' : 'text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer'
+                    }`;
+                    downBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
+                    downBtn.addEventListener('click', () => moveTrack(index, 1));
+
+                    const playBtn = document.createElement('button');
+                    playBtn.type = 'button';
+                    playBtn.title = 'Diesen Track abspielen';
+                    playBtn.className = 'p-1.5 rounded-lg text-zinc-400 hover:text-sc-orange hover:bg-zinc-800 transition-colors cursor-pointer';
+                    playBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+                    playBtn.addEventListener('click', () => {
+                        ensureSilentAudioKeepAlive();
+                        playTrackAtIndex(index, true);
+                    });
+
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.type = 'button';
+                    deleteBtn.title = 'Track entfernen';
+                    deleteBtn.disabled = playlist.length <= 1;
+                    deleteBtn.className = `p-1.5 rounded-lg transition-colors ${
+                        playlist.length <= 1
+                            ? 'text-zinc-700 cursor-not-allowed'
+                            : 'text-zinc-400 hover:text-red-400 hover:bg-zinc-800 cursor-pointer'
+                    }`;
+                    deleteBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
+                    deleteBtn.addEventListener('click', () => removeTrackAtIndex(index));
+
+                    actions.appendChild(upBtn);
+                    actions.appendChild(downBtn);
+                    actions.appendChild(playBtn);
+                    actions.appendChild(deleteBtn);
+
+                    li.appendChild(playTrigger);
+                    li.appendChild(actions);
+                    playlistContainer.appendChild(li);
+                });
+            }
+
+            function removeTrackAtIndex(index) {
+                if (playlist.length <= 1) return;
+                const wasCurrent = index === currentTrackIndex;
+                playlist.splice(index, 1);
+
+                if (index < currentTrackIndex) {
+                    currentTrackIndex -= 1;
+                } else if (currentTrackIndex >= playlist.length) {
+                    currentTrackIndex = 0;
+                }
+
+                savePlaylistToStorage();
+                renderPlaylist();
+
+                if (wasCurrent) {
+                    playTrackAtIndex(currentTrackIndex, isPlaying);
+                } else {
+                    updateMediaSessionMetadata(playlist[currentTrackIndex]);
+                }
+            }
+
+            function initSoundCloudWidget(retryCount = 0) {
+                if (typeof SC === 'undefined' || !SC.Widget) {
+                    if (retryCount < 30) {
+                        setTimeout(() => initSoundCloudWidget(retryCount + 1), 150);
+                    } else {
+                        updateStatus('API Ladefehler', 'error');
+                        showMessage('SoundCloud Widget API konnte nicht geladen werden.', 'error');
+                    }
+                    return;
+                }
+
+                try {
+                    widget = SC.Widget(iframeElement);
+
+                    widget.bind(SC.Widget.Events.READY, () => {
+                        isWidgetReady = true;
+                        flushPendingCommands();
+
+                        const firstTrack = playlist[0];
+                        if (firstTrack && firstTrack.url !== DEFAULT_TRACK.url) {
+                            playTrackAtIndex(0, false);
+                        } else {
+                            syncCurrentTrackMetadata(0);
+                            updateStatus('Bereit: ' + truncateText(playlist[0].title, 22), 'ready');
+                        }
+                    });
+
+                    widget.bind(SC.Widget.Events.PLAY, () => {
+                        isAdvancing = false;
+                        syncPlayPauseUI(true);
+                        const activeTrack = playlist[currentTrackIndex];
+                        const title = activeTrack?.title || 'Track';
+                        updateStatus('Spielt: ' + truncateText(title, 22), 'playing');
+                        updateMediaSessionMetadata(activeTrack);
+                    });
+
+                    widget.bind(SC.Widget.Events.PAUSE, () => {
+                        syncPlayPauseUI(false);
+                        updateStatus('Pausiert', 'paused');
+                    });
+
+                    widget.bind(SC.Widget.Events.PLAY_PROGRESS, (data) => {
+                        if (!data) return;
+                        const nearRelativeEnd = typeof data.relativePosition === 'number' && data.relativePosition >= 0.995;
+                        const nearMsEnd = currentDurationMs > 0 && typeof data.currentPosition === 'number' &&
+                            (currentDurationMs - data.currentPosition) <= 800;
+
+                        if (nearRelativeEnd || nearMsEnd) {
+                            advanceToNextTrack(true);
+                        }
+                    });
+
+                    widget.bind(SC.Widget.Events.FINISH, () => {
+                        advanceToNextTrack(true);
+                    });
+
+                    widget.bind(SC.Widget.Events.ERROR, () => {
+                        isWidgetReady = true;
+                        flushPendingCommands();
+                        syncPlayPauseUI(false);
+                        updateStatus('Track-Fehler', 'error');
+                        showMessage('Track konnte nicht geladen werden (evtl. im Embed blockiert oder ungültige URL).', 'error');
+                    });
+
+                    setupMediaSessionHandlers();
+                    startBackgroundWatchdog();
+                } catch (err) {
+                    console.error('Widget Initialisierungsfehler:', err);
+                    updateStatus('Player-Fehler', 'error');
+                }
+            }
+
+            function exportPlaylistAsJson() {
+                try {
+                    const exportPayload = {
+                        app: 'SoundCloud Playlist Looper',
+                        exportedAt: new Date().toISOString(),
+                        trackCount: playlist.length,
+                        tracks: playlist.map((t) => ({
+                            title: t.title,
+                            artist: t.artist || '',
+                            url: t.url
+                        }))
+                    };
+
+                    const jsonString = JSON.stringify(exportPayload, null, 2);
+                    const blob = new Blob([jsonString], { type: 'application/json' });
+                    const downloadUrl = URL.createObjectURL(blob);
+
+                    const a = document.createElement('a');
+                    a.href = downloadUrl;
+                    a.download = 'soundcloud-playlist.json';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(downloadUrl);
+
+                    showMessage(`Playlist mit ${playlist.length} Track(s) als JSON exportiert.`, 'success');
+                } catch (err) {
+                    showMessage('Export fehlgeschlagen: ' + (err.message || 'Unbekannter Fehler.'), 'error');
+                }
+            }
+
+            function handleImportFile(event) {
+                const file = event.target.files?.[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const parsed = JSON.parse(e.target.result);
+                        const rawTracks = Array.isArray(parsed) ? parsed : parsed?.tracks;
+
+                        if (!Array.isArray(rawTracks) || rawTracks.length === 0) {
+                            throw new Error('Keine gültige Track-Liste in der Datei gefunden.');
+                        }
+
+                        const importedTracks = rawTracks
+                            .filter((item) => item && typeof item.url === 'string' && isValidSoundCloudUrl(item.url))
+                            .map((item) => ({
+                                url: item.url.trim(),
+                                title: typeof item.title === 'string' && item.title.trim()
+                                    ? item.title.trim()
+                                    : extractSlugTitle(item.url),
+                                artist: typeof item.artist === 'string' && item.artist.trim()
+                                    ? item.artist.trim()
+                                    : extractArtistFromUrl(item.url),
+                                artwork: ''
+                            }));
+
+                        if (importedTracks.length === 0) {
+                            throw new Error('Die Datei enthält keine gültigen SoundCloud-URLs.');
+                        }
+
+                        playlist = importedTracks;
+                        currentTrackIndex = 0;
+                        savePlaylistToStorage();
+                        renderPlaylist();
+                        showMessage(`${importedTracks.length} Track(s) erfolgreich importiert!`, 'success');
+
+                        ensureSilentAudioKeepAlive();
+                        playTrackAtIndex(0, true);
+                    } catch (err) {
+                        showMessage('Import fehlgeschlagen: ' + (err.message || 'Ungültige JSON-Datei.'), 'error');
+                    } finally {
+                        importFileInput.value = '';
+                    }
+                };
+
+                reader.onerror = () => {
+                    showMessage('Datei konnte nicht gelesen werden.', 'error');
+                    importFileInput.value = '';
+                };
+
+                reader.readAsText(file);
+            }
+
+            // Event-Listener: Neuen Track hinzufügen
+            urlForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                ensureSilentAudioKeepAlive();
+                const rawUrl = urlInput.value.trim();
+
+                if (!isValidSoundCloudUrl(rawUrl)) {
+                    showMessage('Bitte gib eine gültige SoundCloud-URL ein (z. B. https://soundcloud.com/kuenstler/song).', 'error');
+                    return;
+                }
+
+                const newTrack = {
+                    url: rawUrl,
+                    title: extractSlugTitle(rawUrl),
+                    artist: extractArtistFromUrl(rawUrl),
+                    artwork: ''
+                };
+
+                playlist.push(newTrack);
+                savePlaylistToStorage();
+                urlInput.value = '';
+                renderPlaylist();
+                updateMediaSessionMetadata(playlist[currentTrackIndex]);
+                showMessage('Track zur Playlist hinzugefügt.', 'success');
+            });
+
+            // Event-Listener: Transport-Buttons
+            playPauseBtn.addEventListener('click', () => {
+                ensureSilentAudioKeepAlive();
+                runOnWidget((w) => {
+                    w.toggle();
+                });
+            });
+
+            prevTrackBtn.addEventListener('click', () => {
+                ensureSilentAudioKeepAlive();
+                handlePrevTrack();
+            });
+
+            nextTrackBtn.addEventListener('click', () => {
+                ensureSilentAudioKeepAlive();
+                advanceToNextTrack(false);
+            });
+
+            // Event-Listener: Bildschirm wach halten Toggle
+            wakeLockToggle.addEventListener('click', () => {
+                ensureSilentAudioKeepAlive();
+                applyWakeLockState(!isWakeLockDesired);
+            });
+
+            // Event-Listener: Loop-Zähler Reset
+            resetCounterBtn.addEventListener('click', () => {
+                loopCount = 0;
+                loopCounterDisplay.textContent = '0';
+                showMessage('Durchlauf-Zähler zurückgesetzt.', 'info');
+            });
+
+            // Event-Listener: Modus Toggle (Playlist 1 -> 2 -> 3 vs. Einzel-Loop)
+            singleLoopToggle.addEventListener('click', () => {
+                isSingleSongLoop = !isSingleSongLoop;
+                singleLoopToggle.setAttribute('aria-checked', String(isSingleSongLoop));
+
+                if (isSingleSongLoop) {
+                    singleLoopToggle.classList.remove('bg-zinc-700');
+                    singleLoopToggle.classList.add('bg-sc-orange');
+                    singleLoopKnob.classList.remove('translate-x-0');
+                    singleLoopKnob.classList.add('translate-x-5');
+                    singleLoopLabel.textContent = 'Einzel-Loop';
+                    singleLoopLabel.classList.remove('text-sky-400');
+                    singleLoopLabel.classList.add('text-sc-orange');
+                } else {
+                    singleLoopToggle.classList.remove('bg-sc-orange');
+                    singleLoopToggle.classList.add('bg-zinc-700');
+                    singleLoopKnob.classList.remove('translate-x-5');
+                    singleLoopKnob.classList.add('translate-x-0');
+                    singleLoopLabel.textContent = 'Playlist 1 → 2 → 3';
+                    singleLoopLabel.classList.remove('text-sc-orange');
+                    singleLoopLabel.classList.add('text-sky-400');
+                }
+            });
+
+            // Event-Listener: Playlist-Endlosschleife Toggle
+            autoRepeatToggle.addEventListener('click', () => {
+                isAutoRepeatEnabled = !isAutoRepeatEnabled;
+                autoRepeatToggle.setAttribute('aria-checked', String(isAutoRepeatEnabled));
+
+                if (isAutoRepeatEnabled) {
+                    autoRepeatToggle.classList.remove('bg-zinc-700');
+                    autoRepeatToggle.classList.add('bg-sc-orange');
+                    toggleKnob.classList.remove('translate-x-0');
+                    toggleKnob.classList.add('translate-x-5');
+                    repeatStateLabel.textContent = 'Aktiviert';
+                    repeatStateLabel.classList.remove('text-zinc-500');
+                    repeatStateLabel.classList.add('text-emerald-400');
+                } else {
+                    autoRepeatToggle.classList.remove('bg-sc-orange');
+                    autoRepeatToggle.classList.add('bg-zinc-700');
+                    toggleKnob.classList.remove('translate-x-5');
+                    toggleKnob.classList.add('translate-x-0');
+                    repeatStateLabel.textContent = 'Deaktiviert';
+                    repeatStateLabel.classList.remove('text-emerald-400');
+                    repeatStateLabel.classList.add('text-zinc-500');
+                }
+            });
+
+            // Event-Listener: Export & Import
+            exportPlaylistBtn.addEventListener('click', exportPlaylistAsJson);
+            importPlaylistBtn.addEventListener('click', () => importFileInput.click());
+            importFileInput.addEventListener('change', handleImportFile);
+
+            // Start-Initialisierung
+            renderPlaylist();
+            updateBackgroundGuardStatus();
+            initPwaInstallUi();
+            initSoundCloudWidget();
+        });
+    </script>
+</body>
+</html>
