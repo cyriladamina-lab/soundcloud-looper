@@ -7,22 +7,18 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="SC Looper">
-    <title>SoundCloud Playlist Looper (PWA)</title>
+    <title>SoundCloud Playlist Looper</title>
 
-    <!-- Preconnect zu SoundCloud Domains für deutlich schnellere Ladezeiten -->
     <link rel="preconnect" href="https://w.soundcloud.com" crossorigin>
     <link rel="preconnect" href="https://api-widget.soundcloud.com" crossorigin>
     <link rel="preconnect" href="https://sndcdn.com" crossorigin>
 
-    <!-- Tailwind CSS für responsives, modernes Dark-UI -->
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <!-- Google Font: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Offizielle SoundCloud Widget API -->
     <script src="https://w.soundcloud.com/player/api.js"></script>
 
     <script>
@@ -41,21 +37,18 @@
                     }
                 }
             }
-        };
+        }
     </script>
 </head>
 <body class="bg-zinc-950 text-zinc-100 min-h-screen flex items-center justify-center p-4 sm:p-6 antialiased selection:bg-sc-orange selection:text-white">
 
-    <!-- Hauptcontainer -->
     <main class="w-full max-w-2xl bg-zinc-900 border border-zinc-800 rounded-3xl shadow-2xl overflow-hidden">
 
-        <!-- Header -->
         <header class="px-6 py-5 border-b border-zinc-800/80 flex flex-wrap items-center justify-between gap-3 bg-zinc-900/60">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-2xl bg-sc-orange/15 border border-sc-orange/30 flex items-center justify-center text-sc-orange shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
-                        <path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>
+                        <path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>
                     </svg>
                 </div>
                 <div>
@@ -67,17 +60,14 @@
                 </div>
             </div>
 
-            <!-- Live Status Badge -->
             <div id="status-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-800 border border-zinc-700/80 text-xs font-medium text-zinc-300">
                 <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
                 <span id="status-text">Verbinde Player...</span>
             </div>
         </header>
 
-        <!-- Inhaltsbereich -->
         <div class="p-6 space-y-6">
 
-            <!-- PWA-Installations-Banner -->
             <div id="pwa-install-bar" class="hidden flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-sc-orange/10 border border-sc-orange/30 text-xs">
                 <div class="space-y-0.5">
                     <p id="pwa-status-title" class="font-semibold text-white">Als App installieren (PWA)</p>
@@ -92,14 +82,12 @@
                 </button>
             </div>
 
-            <!-- Hintergrund-Schutz Statusleiste -->
             <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-zinc-950/80 border border-zinc-800/90 text-xs">
                 <div class="flex items-center gap-2.5">
                     <span id="bg-guard-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
                     <span id="bg-guard-text" class="text-zinc-300 font-medium">Audio Keep-Alive: Wartet auf ersten Klick</span>
                 </div>
 
-                <!-- Optionaler Bildschirm-Wachhalte-Schalter (Wake Lock API) -->
                 <div class="flex items-center gap-2.5">
                     <span class="text-zinc-400 font-medium">Bildschirm wach halten</span>
                     <button
@@ -115,7 +103,6 @@
                 </div>
             </div>
 
-            <!-- URL Eingabe Formular -->
             <form id="url-form" class="space-y-2.5">
                 <label for="sc-url-input" class="block text-sm font-medium text-zinc-300">
                     Öffentliche SoundCloud-URL hinzufügen
@@ -138,11 +125,9 @@
                         <span>Hinzufügen</span>
                     </button>
                 </div>
-                <!-- Status-Banner / Nachrichtenbox -->
                 <div id="message-box" class="hidden rounded-xl px-4 py-2.5 text-xs font-medium transition-all"></div>
             </form>
 
-            <!-- Einziger dauerhafter SoundCloud Widget Container -->
             <div id="player-stage" class="relative h-[166px] rounded-2xl overflow-hidden bg-zinc-950 border border-zinc-800 shadow-inner">
                 <iframe
                     id="sc-widget"
@@ -156,15 +141,15 @@
                 ></iframe>
             </div>
 
-            <!-- Steuerungsleiste -->
+            <!-- Steuerungsleiste mit Zurück | Play/Pause | Weiter -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 
-                <!-- Transport-Steuerung: Zurück / Play-Pause / Weiter -->
                 <div class="bg-zinc-950/70 border border-zinc-800/90 rounded-2xl p-3 flex items-center justify-between gap-2">
                     <button
                         type="button"
                         id="prev-track-btn"
                         title="Vorheriger Track"
+                        aria-label="Vorheriger Track"
                         class="flex-1 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 flex items-center justify-center transition-all cursor-pointer"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -176,6 +161,7 @@
                         type="button"
                         id="play-pause-btn"
                         title="Abspielen / Pausieren"
+                        aria-label="Abspielen oder Pausieren"
                         class="flex-1 py-2.5 rounded-xl bg-sc-orange hover:bg-sc-hover text-white flex items-center justify-center shadow-md shadow-sc-orange/20 transition-all cursor-pointer"
                     >
                         <svg id="icon-play" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
@@ -190,6 +176,7 @@
                         type="button"
                         id="next-track-btn"
                         title="Nächster Track"
+                        aria-label="Nächster Track"
                         class="flex-1 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 flex items-center justify-center transition-all cursor-pointer"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -198,7 +185,6 @@
                     </button>
                 </div>
 
-                <!-- Gesamt-Durchläufe Zähler -->
                 <div class="bg-zinc-950/70 border border-zinc-800/90 rounded-2xl p-4 flex items-center justify-between">
                     <div>
                         <span class="block text-xs text-zinc-400 font-medium">Durchläufe</span>
@@ -213,7 +199,6 @@
                     </button>
                 </div>
 
-                <!-- Wiedergabe-Modus Toggle (Playlist 1 -> 2 -> 3 vs. Einzel-Loop) -->
                 <div class="bg-zinc-950/70 border border-zinc-800/90 rounded-2xl p-4 flex items-center justify-between gap-2">
                     <div class="min-w-0">
                         <span class="block text-xs text-zinc-400 font-medium">Modus</span>
@@ -231,7 +216,6 @@
                     </button>
                 </div>
 
-                <!-- Playlist-Endlosschleife Toggle -->
                 <div class="bg-zinc-950/70 border border-zinc-800/90 rounded-2xl p-4 flex items-center justify-between gap-2">
                     <div class="min-w-0">
                         <span class="block text-xs text-zinc-400 font-medium">Playlist-Loop</span>
@@ -251,7 +235,6 @@
 
             </div>
 
-            <!-- Playlist Warteschlange & Export/Import -->
             <div class="bg-zinc-950/70 border border-zinc-800/90 rounded-2xl p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-sm font-semibold text-zinc-200 flex items-center gap-2">
@@ -293,10 +276,6 @@
     </main>
 
     <script>
-        /**
-         * Registriert Web App Manifest + Service Worker dynamisch, wenn die Seite
-         * über HTTPS, HTTP oder localhost aufgerufen wird (PWA-Unterstützung).
-         */
         function setupDynamicPwa() {
             const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
                 <rect width="192" height="192" rx="44" fill="#18181b"/>
@@ -310,13 +289,7 @@
             appleIconLink.href = iconDataUrl;
             document.head.appendChild(appleIconLink);
 
-            const isSecureOrLocal =
-                location.protocol === 'https:' ||
-                location.protocol === 'http:' ||
-                location.hostname === 'localhost' ||
-                location.hostname === '127.0.0.1';
-
-            if (isSecureOrLocal) {
+            if (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
                 const manifestObj = {
                     name: 'SoundCloud Playlist Looper',
                     short_name: 'SC Looper',
@@ -336,20 +309,16 @@
                     ]
                 };
 
-                try {
-                    const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-                    const manifestUrl = URL.createObjectURL(manifestBlob);
-                    const manifestLink = document.createElement('link');
-                    manifestLink.rel = 'manifest';
-                    manifestLink.href = manifestUrl;
-                    document.head.appendChild(manifestLink);
-                } catch (err) {
-                    console.warn('Manifest konnte nicht erzeugt werden:', err);
-                }
+                const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                const manifestUrl = URL.createObjectURL(manifestBlob);
+                const manifestLink = document.createElement('link');
+                manifestLink.rel = 'manifest';
+                manifestLink.href = manifestUrl;
+                document.head.appendChild(manifestLink);
 
-                if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+                if ('serviceWorker' in navigator) {
                     const swCode = `
-                        const CACHE_NAME = 'sc-playlist-looper-pwa-v1';
+                        const CACHE_NAME = 'sc-playlist-looper-pwa-v2';
                         self.addEventListener('install', (event) => {
                             self.skipWaiting();
                         });
@@ -366,15 +335,11 @@
                             }
                         });
                     `;
-                    try {
-                        const swBlob = new Blob([swCode], { type: 'application/javascript' });
-                        const swUrl = URL.createObjectURL(swBlob);
-                        navigator.serviceWorker.register(swUrl).catch((err) => {
-                            console.warn('Service Worker Registrierung fehlgeschlagen:', err);
-                        });
-                    } catch (err) {
-                        console.warn('Service Worker Blob fehlgeschlagen:', err);
-                    }
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(swBlob);
+                    navigator.serviceWorker.register(swUrl).catch((err) => {
+                        console.warn('Service Worker Registrierung übersprungen:', err);
+                    });
                 }
             }
         }
@@ -382,7 +347,7 @@
         setupDynamicPwa();
 
         document.addEventListener('DOMContentLoaded', () => {
-            const STORAGE_KEY = 'sc_playlist_looper_pwa_v1';
+            const STORAGE_KEY = 'sc_playlist_looper_pwa_v2';
             const DEFAULT_TRACK = {
                 url: 'https://soundcloud.com/forss/flickermood',
                 title: 'Forss - Flickermood',
@@ -404,7 +369,6 @@
                 show_teaser: false
             };
 
-            // DOM-Referenzen
             const iframeElement = document.getElementById('sc-widget');
             const urlForm = document.getElementById('url-form');
             const urlInput = document.getElementById('sc-url-input');
@@ -446,36 +410,27 @@
             const importPlaylistBtn = document.getElementById('import-playlist-btn');
             const importFileInput = document.getElementById('import-file-input');
 
-            // PWA-Installationszustand
             let deferredInstallPrompt = null;
-            const isStandalone =
-                window.matchMedia('(display-mode: standalone)').matches ||
-                window.navigator.standalone === true;
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
             function initPwaInstallUi() {
                 if (isStandalone) {
                     pwaInstallBar.classList.remove('hidden');
                     pwaInstallBar.classList.add('flex');
                     pwaStatusTitle.textContent = 'PWA aktiv (App-Modus)';
-                    pwaStatusDesc.textContent = 'Läuft im eigenen App-Fenster. Für stabilen Hintergrund-Loop Energiesparmodus für den Browser/App prüfen.';
+                    pwaStatusDesc.textContent = 'Läuft im eigenen App-Fenster. Für besten Hintergrund-Loop den Energiesparmodus für den Browser/App aus lassen.';
                     installPwaBtn.classList.add('hidden');
                     return;
                 }
 
-                const isHttpOrHttps =
-                    location.protocol === 'https:' ||
-                    location.protocol === 'http:' ||
-                    location.hostname === 'localhost' ||
-                    location.hostname === '127.0.0.1';
-
-                if (!isHttpOrHttps) {
+                if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
                     pwaInstallBar.classList.remove('hidden');
                     pwaInstallBar.classList.add('flex');
                     pwaStatusTitle.textContent = 'Lokaler Datei-Modus (content:// oder file://)';
-                    pwaStatusDesc.textContent = 'Für vollständige PWA- und Wake-Lock-Unterstützung die Datei über HTTPS oder HTTP öffnen.';
+                    pwaStatusDesc.textContent = 'Für echte PWA-Installation und Wake Lock die Seite über HTTPS aufrufen.';
                     installPwaBtn.textContent = 'Hinweis';
                     installPwaBtn.addEventListener('click', () => {
-                        showMessage('Öffne die Datei über HTTPS oder einen lokalen HTTP-Server, um PWA- und Wake-Lock-Funktionen voll zu nutzen.', 'info');
+                        showMessage('Öffne die Seite über deinen HTTPS-Link, um sie als PWA zu installieren.', 'info');
                     });
                 }
             }
@@ -493,16 +448,12 @@
 
             installPwaBtn.addEventListener('click', async () => {
                 if (!deferredInstallPrompt) return;
-                try {
-                    deferredInstallPrompt.prompt();
-                    const { outcome } = await deferredInstallPrompt.userChoice;
-                    deferredInstallPrompt = null;
-                    if (outcome === 'accepted') {
-                        showMessage('PWA wurde installiert!', 'success');
-                        pwaInstallBar.classList.add('hidden');
-                    }
-                } catch (err) {
-                    console.warn('PWA-Installation abgebrochen:', err);
+                deferredInstallPrompt.prompt();
+                const { outcome } = await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+                if (outcome === 'accepted') {
+                    showMessage('App wurde installiert!', 'success');
+                    pwaInstallBar.classList.add('hidden');
                 }
             });
 
@@ -510,11 +461,10 @@
                 pwaInstallBar.classList.remove('hidden');
                 pwaInstallBar.classList.add('flex');
                 pwaStatusTitle.textContent = 'PWA installiert';
-                pwaStatusDesc.textContent = 'Der SoundCloud Looper kann jetzt direkt über das App-Icon gestartet werden.';
+                pwaStatusDesc.textContent = 'Du kannst den SoundCloud Looper jetzt direkt vom Startbildschirm öffnen.';
                 installPwaBtn.classList.add('hidden');
             });
 
-            // Player- & Hintergrundzustand
             let widget = null;
             let isWidgetReady = false;
             let loadedUrl = DEFAULT_TRACK.url;
@@ -528,18 +478,17 @@
             let advanceLockTimer = null;
             let watchdogInterval = null;
             let currentDurationMs = 0;
+            let errorSkipCount = 0;
 
             let loopCount = 0;
             let currentTrackIndex = 0;
             let messageTimeout = null;
             let playlist = loadPlaylistFromStorage();
 
-            // Lautloser Web-Audio-Keep-Alive-Oszillator (Gain 0.00001)
             let audioCtx = null;
             let silentOscillator = null;
             let isKeepAliveActive = false;
 
-            // Screen Wake Lock
             let wakeLockSentinel = null;
             let isWakeLockDesired = false;
 
@@ -549,18 +498,12 @@
                     if (raw) {
                         const parsed = JSON.parse(raw);
                         if (Array.isArray(parsed) && parsed.length > 0) {
-                            const valid = parsed.filter(
-                                (item) => item && typeof item.url === 'string' && isValidSoundCloudUrl(item.url)
-                            );
+                            const valid = parsed.filter(item => item && typeof item.url === 'string' && isValidSoundCloudUrl(item.url));
                             if (valid.length > 0) {
-                                return valid.map((item) => ({
+                                return valid.map(item => ({
                                     url: item.url.trim(),
-                                    title: typeof item.title === 'string' && item.title.trim()
-                                        ? item.title.trim()
-                                        : extractSlugTitle(item.url),
-                                    artist: typeof item.artist === 'string' && item.artist.trim()
-                                        ? item.artist.trim()
-                                        : extractArtistFromUrl(item.url),
+                                    title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : extractSlugTitle(item.url),
+                                    artist: typeof item.artist === 'string' ? item.artist.trim() : extractArtistFromUrl(item.url),
                                     artwork: typeof item.artwork === 'string' ? item.artwork.trim() : ''
                                 }));
                             }
@@ -583,13 +526,8 @@
             function isValidSoundCloudUrl(urlString) {
                 try {
                     const parsed = new URL(urlString.trim());
-                    return (
-                        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
-                        (parsed.hostname === 'soundcloud.com' ||
-                            parsed.hostname === 'www.soundcloud.com' ||
-                            parsed.hostname === 'm.soundcloud.com') &&
-                        parsed.pathname.length > 1
-                    );
+                    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+                        (parsed.hostname === 'soundcloud.com' || parsed.hostname === 'www.soundcloud.com');
                 } catch {
                     return false;
                 }
@@ -620,11 +558,10 @@
             }
 
             function capitalizeWords(str) {
-                return str.replace(/\b\w/g, (char) => char.toUpperCase());
+                return str.replace(/\b\w/g, char => char.toUpperCase());
             }
 
             function truncateText(str, maxLength) {
-                if (!str) return '';
                 return str.length > maxLength ? str.slice(0, maxLength - 1) + '…' : str;
             }
 
@@ -660,7 +597,7 @@
                     }
 
                     if (audioCtx.state === 'suspended') {
-                        audioCtx.resume().catch(() => {});
+                        audioCtx.resume();
                     }
 
                     isKeepAliveActive = true;
@@ -671,7 +608,7 @@
             }
 
             function updateMediaSessionMetadata(track) {
-                if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined' || !track) return;
+                if (!('mediaSession' in navigator) || !track) return;
 
                 try {
                     const artworkList = track.artwork
@@ -703,9 +640,11 @@
                     ['play', () => {
                         ensureSilentAudioKeepAlive();
                         runOnWidget((w) => w.play());
+                        syncPlayPauseUI(true);
                     }],
                     ['pause', () => {
                         runOnWidget((w) => w.pause());
+                        syncPlayPauseUI(false);
                     }],
                     ['previoustrack', () => {
                         ensureSilentAudioKeepAlive();
@@ -752,7 +691,7 @@
                         showMessage('Bildschirm bleibt während der Wiedergabe wach.', 'success');
                     } catch (err) {
                         console.warn('Wake Lock Anfrage abgelehnt:', err);
-                        showMessage('Bildschirm konnte nicht wach gehalten werden (z. B. Energiesparmodus, lokaler Dateipfad oder Browser-Einschränkung).', 'info');
+                        showMessage('Bildschirm konnte nicht wach gehalten werden (z. B. Energiesparmodus oder Browser-Sperre).', 'info');
                     }
                 } else {
                     wakeLockToggle.classList.remove('bg-sc-orange');
@@ -766,7 +705,6 @@
                         } catch {}
                         wakeLockSentinel = null;
                     }
-                    showMessage('Bildschirm-Wachhalten deaktiviert.', 'info');
                 }
             }
 
@@ -796,7 +734,7 @@
             }
 
             function syncPlayPauseUI(playingState) {
-                isPlaying = Boolean(playingState);
+                isPlaying = playingState;
                 if (isPlaying) {
                     iconPlay.classList.add('hidden');
                     iconPause.classList.remove('hidden');
@@ -850,36 +788,32 @@
 
             function syncCurrentTrackMetadata(trackIndex) {
                 if (!widget) return;
-                try {
-                    widget.getDuration((dur) => {
-                        if (typeof dur === 'number' && dur > 0) {
-                            currentDurationMs = dur;
+                widget.getDuration((dur) => {
+                    if (typeof dur === 'number' && dur > 0) {
+                        currentDurationMs = dur;
+                    }
+                });
+
+                widget.getCurrentSound((sound) => {
+                    const target = playlist[trackIndex];
+                    if (!target) return;
+
+                    if (sound) {
+                        if (sound.title) {
+                            target.title = sound.title;
                         }
-                    });
-                } catch {}
-
-                try {
-                    widget.getCurrentSound((sound) => {
-                        const target = playlist[trackIndex];
-                        if (!target) return;
-
-                        if (sound) {
-                            if (sound.title) {
-                                target.title = sound.title;
-                            }
-                            if (sound.user && sound.user.username) {
-                                target.artist = sound.user.username;
-                            }
-                            if (sound.artwork_url) {
-                                target.artwork = sound.artwork_url.replace('-large', '-t500x500');
-                            }
-                            savePlaylistToStorage();
-                            renderPlaylist();
+                        if (sound.user && sound.user.username) {
+                            target.artist = sound.user.username;
                         }
+                        if (sound.artwork_url) {
+                            target.artwork = sound.artwork_url.replace('-large', '-t500x500');
+                        }
+                        savePlaylistToStorage();
+                        renderPlaylist();
+                    }
 
-                        updateMediaSessionMetadata(target);
-                    });
-                } catch {}
+                    updateMediaSessionMetadata(target);
+                });
             }
 
             function playTrackAtIndex(index, shouldPlay = true) {
@@ -954,7 +888,7 @@
                     }, 2000);
 
                     loopCount += 1;
-                    loopCounterDisplay.textContent = String(loopCount);
+                    loopCounterDisplay.textContent = loopCount;
                 } else {
                     isAdvancing = false;
                     clearTimeout(advanceLockTimer);
@@ -1040,7 +974,7 @@
                 const [movedItem] = playlist.splice(index, 1);
                 playlist.splice(targetIndex, 0, movedItem);
 
-                const newCurrentIdx = playlist.findIndex((t) => t.url === currentUrl);
+                const newCurrentIdx = playlist.findIndex(t => t.url === currentUrl);
                 if (newCurrentIdx !== -1) {
                     currentTrackIndex = newCurrentIdx;
                 }
@@ -1051,7 +985,7 @@
             }
 
             function renderPlaylist() {
-                playlistCount.textContent = String(playlist.length);
+                playlistCount.textContent = playlist.length;
                 playlistContainer.innerHTML = '';
 
                 playlist.forEach((track, index) => {
@@ -1072,7 +1006,7 @@
                     badge.className = `w-5 h-5 rounded-lg flex items-center justify-center text-[11px] font-bold shrink-0 ${
                         isActive ? 'bg-sc-orange text-white' : 'bg-zinc-800 text-zinc-400'
                     }`;
-                    badge.textContent = String(index + 1);
+                    badge.textContent = index + 1;
 
                     const titleSpan = document.createElement('span');
                     titleSpan.className = 'truncate font-medium';
@@ -1199,6 +1133,7 @@
 
                     widget.bind(SC.Widget.Events.PLAY, () => {
                         isAdvancing = false;
+                        errorSkipCount = 0;
                         syncPlayPauseUI(true);
                         const activeTrack = playlist[currentTrackIndex];
                         const title = activeTrack?.title || 'Track';
@@ -1229,9 +1164,16 @@
                     widget.bind(SC.Widget.Events.ERROR, () => {
                         isWidgetReady = true;
                         flushPendingCommands();
-                        syncPlayPauseUI(false);
                         updateStatus('Track-Fehler', 'error');
-                        showMessage('Track konnte nicht geladen werden (evtl. im Embed blockiert oder ungültige URL).', 'error');
+
+                        if (playlist.length > 1 && errorSkipCount < playlist.length) {
+                            errorSkipCount += 1;
+                            showMessage('Track im Embed blockiert – überspringe zum nächsten Track.', 'info');
+                            setTimeout(() => advanceToNextTrack(false), 600);
+                        } else {
+                            syncPlayPauseUI(false);
+                            showMessage('Track konnte nicht geladen werden (evtl. im Embed blockiert).', 'error');
+                        }
                     });
 
                     setupMediaSessionHandlers();
@@ -1243,34 +1185,30 @@
             }
 
             function exportPlaylistAsJson() {
-                try {
-                    const exportPayload = {
-                        app: 'SoundCloud Playlist Looper',
-                        exportedAt: new Date().toISOString(),
-                        trackCount: playlist.length,
-                        tracks: playlist.map((t) => ({
-                            title: t.title,
-                            artist: t.artist || '',
-                            url: t.url
-                        }))
-                    };
+                const exportPayload = {
+                    app: 'SoundCloud Playlist Looper',
+                    exportedAt: new Date().toISOString(),
+                    trackCount: playlist.length,
+                    tracks: playlist.map(t => ({
+                        title: t.title,
+                        artist: t.artist || '',
+                        url: t.url
+                    }))
+                };
 
-                    const jsonString = JSON.stringify(exportPayload, null, 2);
-                    const blob = new Blob([jsonString], { type: 'application/json' });
-                    const downloadUrl = URL.createObjectURL(blob);
+                const jsonString = JSON.stringify(exportPayload, null, 2);
+                const blob = new Blob([jsonString], { type: 'application/json' });
+                const downloadUrl = URL.createObjectURL(blob);
 
-                    const a = document.createElement('a');
-                    a.href = downloadUrl;
-                    a.download = 'soundcloud-playlist.json';
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    URL.revokeObjectURL(downloadUrl);
+                const a = document.createElement('a');
+                a.href = downloadUrl;
+                a.download = 'soundcloud-playlist.json';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(downloadUrl);
 
-                    showMessage(`Playlist mit ${playlist.length} Track(s) als JSON exportiert.`, 'success');
-                } catch (err) {
-                    showMessage('Export fehlgeschlagen: ' + (err.message || 'Unbekannter Fehler.'), 'error');
-                }
+                showMessage(`Playlist mit ${playlist.length} Track(s) als JSON exportiert.`, 'success');
             }
 
             function handleImportFile(event) {
@@ -1288,8 +1226,8 @@
                         }
 
                         const importedTracks = rawTracks
-                            .filter((item) => item && typeof item.url === 'string' && isValidSoundCloudUrl(item.url))
-                            .map((item) => ({
+                            .filter(item => item && typeof item.url === 'string' && isValidSoundCloudUrl(item.url))
+                            .map(item => ({
                                 url: item.url.trim(),
                                 title: typeof item.title === 'string' && item.title.trim()
                                     ? item.title.trim()
@@ -1327,7 +1265,6 @@
                 reader.readAsText(file);
             }
 
-            // Event-Listener: Neuen Track hinzufügen
             urlForm.addEventListener('submit', (e) => {
                 e.preventDefault();
                 ensureSilentAudioKeepAlive();
@@ -1353,7 +1290,6 @@
                 showMessage('Track zur Playlist hinzugefügt.', 'success');
             });
 
-            // Event-Listener: Transport-Buttons
             playPauseBtn.addEventListener('click', () => {
                 ensureSilentAudioKeepAlive();
                 runOnWidget((w) => {
@@ -1371,20 +1307,17 @@
                 advanceToNextTrack(false);
             });
 
-            // Event-Listener: Bildschirm wach halten Toggle
             wakeLockToggle.addEventListener('click', () => {
                 ensureSilentAudioKeepAlive();
                 applyWakeLockState(!isWakeLockDesired);
             });
 
-            // Event-Listener: Loop-Zähler Reset
             resetCounterBtn.addEventListener('click', () => {
                 loopCount = 0;
                 loopCounterDisplay.textContent = '0';
                 showMessage('Durchlauf-Zähler zurückgesetzt.', 'info');
             });
 
-            // Event-Listener: Modus Toggle (Playlist 1 -> 2 -> 3 vs. Einzel-Loop)
             singleLoopToggle.addEventListener('click', () => {
                 isSingleSongLoop = !isSingleSongLoop;
                 singleLoopToggle.setAttribute('aria-checked', String(isSingleSongLoop));
@@ -1408,7 +1341,6 @@
                 }
             });
 
-            // Event-Listener: Playlist-Endlosschleife Toggle
             autoRepeatToggle.addEventListener('click', () => {
                 isAutoRepeatEnabled = !isAutoRepeatEnabled;
                 autoRepeatToggle.setAttribute('aria-checked', String(isAutoRepeatEnabled));
@@ -1432,12 +1364,10 @@
                 }
             });
 
-            // Event-Listener: Export & Import
             exportPlaylistBtn.addEventListener('click', exportPlaylistAsJson);
             importPlaylistBtn.addEventListener('click', () => importFileInput.click());
             importFileInput.addEventListener('change', handleImportFile);
 
-            // Start-Initialisierung
             renderPlaylist();
             updateBackgroundGuardStatus();
             initPwaInstallUi();
