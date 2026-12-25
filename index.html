@@ -6,12 +6,13 @@
     <meta name="theme-color" content="#ff5500">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="SC Looper">
-    <title>SoundCloud Playlist Looper</title>
+    <meta name="apple-mobile-web-app-title" content="SC + AM Looper">
+    <title>SoundCloud &amp; Audiomack Playlist Looper (PWA)</title>
 
     <link rel="preconnect" href="https://w.soundcloud.com" crossorigin>
     <link rel="preconnect" href="https://api-widget.soundcloud.com" crossorigin>
     <link rel="preconnect" href="https://sndcdn.com" crossorigin>
+    <link rel="preconnect" href="https://audiomack.com" crossorigin>
 
     <script src="https://cdn.tailwindcss.com"></script>
 
@@ -33,6 +34,9 @@
                         sc: {
                             orange: '#ff5500',
                             hover: '#e64d00',
+                        },
+                        am: {
+                            amber: '#ffa200',
                         }
                     }
                 }
@@ -53,10 +57,10 @@
                 </div>
                 <div>
                     <div class="flex items-center gap-2">
-                        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">SoundCloud Playlist Looper</h1>
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">SoundCloud &amp; Audiomack Looper</h1>
                         <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-full bg-sc-orange/15 text-sc-orange border border-sc-orange/30">PWA</span>
                     </div>
-                    <p class="text-xs text-zinc-400">Automatischer Durchlauf (1 → 2 → 3) &amp; Hintergrund-Modus</p>
+                    <p class="text-xs text-zinc-400">Gemischte Playlist (SoundCloud + Audiomack) &amp; MediaSession</p>
                 </div>
             </div>
 
@@ -105,14 +109,14 @@
 
             <form id="url-form" class="space-y-2.5">
                 <label for="sc-url-input" class="block text-sm font-medium text-zinc-300">
-                    Öffentliche SoundCloud-URL hinzufügen
+                    SoundCloud- oder Audiomack-URL hinzufügen
                 </label>
                 <div class="flex flex-col sm:flex-row gap-3">
                     <input
                         type="url"
                         id="sc-url-input"
                         required
-                        placeholder="https://soundcloud.com/kuenstler/track-name"
+                        placeholder="https://soundcloud.com/... oder https://audiomack.com/..."
                         class="flex-1 bg-zinc-950 border border-zinc-700/80 focus:border-sc-orange focus:ring-2 focus:ring-sc-orange/25 rounded-2xl px-4 py-3 text-sm text-white placeholder-zinc-500 outline-none transition-all"
                     >
                     <button
@@ -128,17 +132,34 @@
                 <div id="message-box" class="hidden rounded-xl px-4 py-2.5 text-xs font-medium transition-all"></div>
             </form>
 
-            <div id="player-stage" class="relative h-[166px] rounded-2xl overflow-hidden bg-zinc-950 border border-zinc-800 shadow-inner">
+            <!-- Player Stage: SoundCloud + Audiomack Embeds -->
+            <div id="player-stage" class="relative h-[220px] sm:h-[252px] rounded-2xl overflow-hidden bg-zinc-950 border border-zinc-800 shadow-inner">
                 <iframe
                     id="sc-widget"
                     width="100%"
-                    height="166"
+                    height="100%"
                     scrolling="no"
                     frameborder="no"
-                    allow="autoplay"
+                    allow="autoplay; encrypted-media"
                     src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/forss/flickermood&color=%23ff5500&auto_play=false&visual=false&buying=false&liking=false&download=false&sharing=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false"
                     class="w-full h-full block"
                 ></iframe>
+
+                <iframe
+                    id="am-widget"
+                    width="100%"
+                    height="100%"
+                    scrolling="no"
+                    frameborder="no"
+                    allow="autoplay; encrypted-media"
+                    src="about:blank"
+                    class="w-full h-full hidden"
+                ></iframe>
+            </div>
+
+            <!-- Hinweis für Audiomack-Steuerung -->
+            <div id="audiomack-notice" class="hidden rounded-2xl px-4 py-2.5 bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+                <strong>Audiomack aktiv:</strong> Tippe im eingebetteten Player oben auf Play, falls der Browser Autoplay blockiert. Da Audiomack keine öffentliche Auto-Ende-API wie SoundCloud bietet, kannst du jederzeit mit <strong>Weiter (&gt;|)</strong> oder dem Sperrbildschirm zum nächsten Track springen.
             </div>
 
             <!-- Steuerungsleiste mit Zurück | Play/Pause | Weiter -->
@@ -291,9 +312,9 @@
 
             if (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
                 const manifestObj = {
-                    name: 'SoundCloud Playlist Looper',
-                    short_name: 'SC Looper',
-                    description: 'Automatischer Playlist-Looper und Hintergrund-Player für SoundCloud',
+                    name: 'SoundCloud & Audiomack Looper',
+                    short_name: 'SC + AM',
+                    description: 'Gemischte Playlist für SoundCloud & Audiomack mit Hintergrund-Steuerung',
                     start_url: location.href,
                     scope: './',
                     display: 'standalone',
@@ -318,28 +339,20 @@
 
                 if ('serviceWorker' in navigator) {
                     const swCode = `
-                        const CACHE_NAME = 'sc-playlist-looper-pwa-v2';
-                        self.addEventListener('install', (event) => {
-                            self.skipWaiting();
-                        });
-                        self.addEventListener('activate', (event) => {
-                            event.waitUntil(self.clients.claim());
-                        });
+                        const CACHE_NAME = 'sc-am-looper-pwa-v3';
+                        self.addEventListener('install', () => self.skipWaiting());
+                        self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
                         self.addEventListener('fetch', (event) => {
                             if (event.request.method !== 'GET') return;
                             const url = new URL(event.request.url);
                             if (url.origin === self.location.origin) {
-                                event.respondWith(
-                                    fetch(event.request).catch(() => caches.match(event.request))
-                                );
+                                event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
                             }
                         });
                     `;
                     const swBlob = new Blob([swCode], { type: 'application/javascript' });
                     const swUrl = URL.createObjectURL(swBlob);
-                    navigator.serviceWorker.register(swUrl).catch((err) => {
-                        console.warn('Service Worker Registrierung übersprungen:', err);
-                    });
+                    navigator.serviceWorker.register(swUrl).catch(() => {});
                 }
             }
         }
@@ -347,12 +360,13 @@
         setupDynamicPwa();
 
         document.addEventListener('DOMContentLoaded', () => {
-            const STORAGE_KEY = 'sc_playlist_looper_pwa_v2';
+            const STORAGE_KEY = 'sc_am_playlist_looper_v1';
             const DEFAULT_TRACK = {
                 url: 'https://soundcloud.com/forss/flickermood',
                 title: 'Forss - Flickermood',
                 artist: 'Forss',
-                artwork: ''
+                artwork: '',
+                source: 'soundcloud'
             };
 
             const PERSISTENT_WIDGET_OPTIONS = {
@@ -370,6 +384,8 @@
             };
 
             const iframeElement = document.getElementById('sc-widget');
+            const amIframeElement = document.getElementById('am-widget');
+            const audiomackNotice = document.getElementById('audiomack-notice');
             const urlForm = document.getElementById('url-form');
             const urlInput = document.getElementById('sc-url-input');
             const messageBox = document.getElementById('message-box');
@@ -413,12 +429,83 @@
             let deferredInstallPrompt = null;
             const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
+            function detectSource(urlString) {
+                try {
+                    const host = new URL(urlString.trim()).hostname.replace(/^www\./, '');
+                    if (host === 'soundcloud.com') return 'soundcloud';
+                    if (host === 'audiomack.com') return 'audiomack';
+                } catch {}
+                return null;
+            }
+
+            function isValidSupportedUrl(urlString) {
+                return detectSource(urlString) !== null;
+            }
+
+            function buildAudiomackEmbedUrl(rawUrl) {
+                try {
+                    const parsed = new URL(rawUrl.trim());
+                    const cleanPath = parsed.pathname.replace(/^\/+/, '').replace(/\/+$/, '');
+                    if (cleanPath.startsWith('embed/')) {
+                        return `https://audiomack.com/${cleanPath}`;
+                    }
+                    const parts = cleanPath.split('/').filter(Boolean);
+                    if (parts.length >= 3 && (parts[1] === 'song' || parts[1] === 'album' || parts[1] === 'playlist')) {
+                        return `https://audiomack.com/embed/${parts[0]}/${parts[1]}/${parts[2]}`;
+                    }
+                    return `https://audiomack.com/embed/${cleanPath}`;
+                } catch {
+                    return rawUrl;
+                }
+            }
+
+            function extractArtistFromUrl(urlString) {
+                try {
+                    const parsed = new URL(urlString.trim());
+                    const parts = parsed.pathname.split('/').filter(Boolean);
+                    if (parts[0] === 'embed' && parts.length >= 2) {
+                        return capitalizeWords(decodeURIComponent(parts[1]).replace(/[-_]+/g, ' '));
+                    }
+                    if (parts.length >= 1) {
+                        return capitalizeWords(decodeURIComponent(parts[0]).replace(/[-_]+/g, ' '));
+                    }
+                } catch {}
+                return detectSource(urlString) === 'audiomack' ? 'Audiomack' : 'SoundCloud';
+            }
+
+            function extractSlugTitle(urlString) {
+                try {
+                    const parsed = new URL(urlString.trim());
+                    let parts = parsed.pathname.split('/').filter(Boolean);
+                    if (parts[0] === 'embed') parts = parts.slice(1);
+                    if (parts.length >= 3 && (parts[1] === 'song' || parts[1] === 'album' || parts[1] === 'playlist')) {
+                        const artist = decodeURIComponent(parts[0]).replace(/[-_]+/g, ' ');
+                        const track = decodeURIComponent(parts[2]).replace(/[-_]+/g, ' ');
+                        return `${capitalizeWords(artist)} - ${capitalizeWords(track)}`;
+                    }
+                    if (parts.length >= 2) {
+                        const artist = decodeURIComponent(parts[0]).replace(/[-_]+/g, ' ');
+                        const track = decodeURIComponent(parts[1]).replace(/[-_]+/g, ' ');
+                        return `${capitalizeWords(artist)} - ${capitalizeWords(track)}`;
+                    }
+                } catch {}
+                return urlString;
+            }
+
+            function capitalizeWords(str) {
+                return str.replace(/\b\w/g, char => char.toUpperCase());
+            }
+
+            function truncateText(str, maxLength) {
+                return str.length > maxLength ? str.slice(0, maxLength - 1) + '…' : str;
+            }
+
             function initPwaInstallUi() {
                 if (isStandalone) {
                     pwaInstallBar.classList.remove('hidden');
                     pwaInstallBar.classList.add('flex');
                     pwaStatusTitle.textContent = 'PWA aktiv (App-Modus)';
-                    pwaStatusDesc.textContent = 'Läuft im eigenen App-Fenster. Für besten Hintergrund-Loop den Energiesparmodus für den Browser/App aus lassen.';
+                    pwaStatusDesc.textContent = 'Läuft im eigenen App-Fenster. Für besten Hintergrund-Loop den Energiesparmodus aus lassen.';
                     installPwaBtn.classList.add('hidden');
                     return;
                 }
@@ -426,8 +513,8 @@
                 if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
                     pwaInstallBar.classList.remove('hidden');
                     pwaInstallBar.classList.add('flex');
-                    pwaStatusTitle.textContent = 'Lokaler Datei-Modus (content:// oder file://)';
-                    pwaStatusDesc.textContent = 'Für echte PWA-Installation und Wake Lock die Seite über HTTPS aufrufen.';
+                    pwaStatusTitle.textContent = 'Lokaler Datei-Modus';
+                    pwaStatusDesc.textContent = 'Für PWA-Installation und Wake Lock die Seite über HTTPS aufrufen.';
                     installPwaBtn.textContent = 'Hinweis';
                     installPwaBtn.addEventListener('click', () => {
                         showMessage('Öffne die Seite über deinen HTTPS-Link, um sie als PWA zu installieren.', 'info');
@@ -441,7 +528,7 @@
                 pwaInstallBar.classList.remove('hidden');
                 pwaInstallBar.classList.add('flex');
                 pwaStatusTitle.textContent = 'Als App installieren (PWA)';
-                pwaStatusDesc.textContent = 'Fügt den SoundCloud Looper deinem Startbildschirm hinzu.';
+                pwaStatusDesc.textContent = 'Fügt den SoundCloud & Audiomack Looper deinem Startbildschirm hinzu.';
                 installPwaBtn.classList.remove('hidden');
                 installPwaBtn.textContent = 'Installieren';
             });
@@ -455,14 +542,6 @@
                     showMessage('App wurde installiert!', 'success');
                     pwaInstallBar.classList.add('hidden');
                 }
-            });
-
-            window.addEventListener('appinstalled', () => {
-                pwaInstallBar.classList.remove('hidden');
-                pwaInstallBar.classList.add('flex');
-                pwaStatusTitle.textContent = 'PWA installiert';
-                pwaStatusDesc.textContent = 'Du kannst den SoundCloud Looper jetzt direkt vom Startbildschirm öffnen.';
-                installPwaBtn.classList.add('hidden');
             });
 
             let widget = null;
@@ -494,14 +573,15 @@
 
             function loadPlaylistFromStorage() {
                 try {
-                    const raw = localStorage.getItem(STORAGE_KEY);
+                    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('sc_playlist_looper_pwa_v2');
                     if (raw) {
                         const parsed = JSON.parse(raw);
                         if (Array.isArray(parsed) && parsed.length > 0) {
-                            const valid = parsed.filter(item => item && typeof item.url === 'string' && isValidSoundCloudUrl(item.url));
+                            const valid = parsed.filter(item => item && typeof item.url === 'string' && isValidSupportedUrl(item.url));
                             if (valid.length > 0) {
                                 return valid.map(item => ({
                                     url: item.url.trim(),
+                                    source: item.source || detectSource(item.url) || 'soundcloud',
                                     title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : extractSlugTitle(item.url),
                                     artist: typeof item.artist === 'string' ? item.artist.trim() : extractArtistFromUrl(item.url),
                                     artwork: typeof item.artwork === 'string' ? item.artwork.trim() : ''
@@ -509,60 +589,19 @@
                             }
                         }
                     }
-                } catch (err) {
-                    console.warn('Konnte Playlist nicht aus localStorage laden:', err);
-                }
+                } catch {}
                 return [{ ...DEFAULT_TRACK }];
             }
 
             function savePlaylistToStorage() {
                 try {
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(playlist));
-                } catch (err) {
-                    console.warn('Konnte Playlist nicht im localStorage speichern:', err);
-                }
-            }
-
-            function isValidSoundCloudUrl(urlString) {
-                try {
-                    const parsed = new URL(urlString.trim());
-                    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
-                        (parsed.hostname === 'soundcloud.com' || parsed.hostname === 'www.soundcloud.com');
-                } catch {
-                    return false;
-                }
-            }
-
-            function extractArtistFromUrl(urlString) {
-                try {
-                    const parsed = new URL(urlString.trim());
-                    const parts = parsed.pathname.split('/').filter(Boolean);
-                    if (parts.length >= 1) {
-                        return capitalizeWords(decodeURIComponent(parts[0]).replace(/[-_]+/g, ' '));
-                    }
                 } catch {}
-                return 'SoundCloud';
             }
 
-            function extractSlugTitle(urlString) {
-                try {
-                    const parsed = new URL(urlString.trim());
-                    const parts = parsed.pathname.split('/').filter(Boolean);
-                    if (parts.length >= 2) {
-                        const artist = decodeURIComponent(parts[0]).replace(/[-_]+/g, ' ');
-                        const track = decodeURIComponent(parts[1]).replace(/[-_]+/g, ' ');
-                        return `${capitalizeWords(artist)} - ${capitalizeWords(track)}`;
-                    }
-                } catch {}
-                return urlString;
-            }
-
-            function capitalizeWords(str) {
-                return str.replace(/\b\w/g, char => char.toUpperCase());
-            }
-
-            function truncateText(str, maxLength) {
-                return str.length > maxLength ? str.slice(0, maxLength - 1) + '…' : str;
+            function getActiveSource() {
+                const track = playlist[currentTrackIndex];
+                return track?.source || detectSource(track?.url || '') || 'soundcloud';
             }
 
             function updateBackgroundGuardStatus() {
@@ -602,28 +641,20 @@
 
                     isKeepAliveActive = true;
                     updateBackgroundGuardStatus();
-                } catch (err) {
-                    console.warn('Silent Audio Keep-Alive konnte nicht gestartet werden:', err);
-                }
+                } catch {}
             }
 
             function updateMediaSessionMetadata(track) {
                 if (!('mediaSession' in navigator) || !track) return;
-
+                const srcLabel = (track.source || detectSource(track.url)) === 'audiomack' ? 'Audiomack' : 'SoundCloud';
                 try {
-                    const artworkList = track.artwork
-                        ? [{ src: track.artwork, sizes: '500x500', type: 'image/jpeg' }]
-                        : [];
-
                     navigator.mediaSession.metadata = new MediaMetadata({
-                        title: track.title || 'SoundCloud Track',
+                        title: track.title || `${srcLabel} Track`,
                         artist: track.artist || extractArtistFromUrl(track.url),
-                        album: `SoundCloud Playlist (${currentTrackIndex + 1}/${playlist.length})`,
-                        artwork: artworkList
+                        album: `${srcLabel} Playlist (${currentTrackIndex + 1}/${playlist.length})`,
+                        artwork: track.artwork ? [{ src: track.artwork, sizes: '500x500', type: 'image/jpeg' }] : []
                     });
-                } catch (err) {
-                    console.warn('MediaMetadata Update fehlgeschlagen:', err);
-                }
+                } catch {}
             }
 
             function setMediaSessionPlaybackState(state) {
@@ -639,12 +670,20 @@
                 const handlers = [
                     ['play', () => {
                         ensureSilentAudioKeepAlive();
-                        runOnWidget((w) => w.play());
-                        syncPlayPauseUI(true);
+                        if (getActiveSource() === 'soundcloud') {
+                            runOnWidget((w) => w.play());
+                            syncPlayPauseUI(true);
+                        } else {
+                            showMessage('Tippe im Audiomack-Player auf Play.', 'info');
+                        }
                     }],
                     ['pause', () => {
-                        runOnWidget((w) => w.pause());
-                        syncPlayPauseUI(false);
+                        if (getActiveSource() === 'soundcloud') {
+                            runOnWidget((w) => w.pause());
+                            syncPlayPauseUI(false);
+                        } else {
+                            showMessage('Tippe im Audiomack-Player auf Pause.', 'info');
+                        }
                     }],
                     ['previoustrack', () => {
                         ensureSilentAudioKeepAlive();
@@ -655,7 +694,7 @@
                         advanceToNextTrack(false);
                     }],
                     ['seekto', (details) => {
-                        if (details && typeof details.seekTime === 'number') {
+                        if (getActiveSource() === 'soundcloud' && details && typeof details.seekTime === 'number') {
                             runOnWidget((w) => w.seekTo(details.seekTime * 1000));
                         }
                     }]
@@ -685,13 +724,10 @@
 
                     try {
                         wakeLockSentinel = await navigator.wakeLock.request('screen');
-                        wakeLockSentinel.addEventListener('release', () => {
-                            wakeLockSentinel = null;
-                        });
+                        wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
                         showMessage('Bildschirm bleibt während der Wiedergabe wach.', 'success');
-                    } catch (err) {
-                        console.warn('Wake Lock Anfrage abgelehnt:', err);
-                        showMessage('Bildschirm konnte nicht wach gehalten werden (z. B. Energiesparmodus oder Browser-Sperre).', 'info');
+                    } catch {
+                        showMessage('Bildschirm konnte nicht wach gehalten werden.', 'info');
                     }
                 } else {
                     wakeLockToggle.classList.remove('bg-sc-orange');
@@ -700,9 +736,7 @@
                     wakeLockKnob.classList.add('translate-x-0');
 
                     if (wakeLockSentinel) {
-                        try {
-                            await wakeLockSentinel.release();
-                        } catch {}
+                        try { await wakeLockSentinel.release(); } catch {}
                         wakeLockSentinel = null;
                     }
                 }
@@ -725,11 +759,7 @@
             function flushPendingCommands() {
                 while (pendingCommands.length > 0 && isWidgetReady && widget) {
                     const cmd = pendingCommands.shift();
-                    try {
-                        cmd(widget);
-                    } catch (err) {
-                        console.error('Fehler beim Ausführen eines gepufferten Befehls:', err);
-                    }
+                    try { cmd(widget); } catch {}
                 }
             }
 
@@ -786,32 +816,35 @@
                 }, 4500);
             }
 
+            function switchVisiblePlayer(source) {
+                if (source === 'audiomack') {
+                    iframeElement.classList.add('hidden');
+                    amIframeElement.classList.remove('hidden');
+                    audiomackNotice.classList.remove('hidden');
+                } else {
+                    amIframeElement.classList.add('hidden');
+                    amIframeElement.src = 'about:blank';
+                    iframeElement.classList.remove('hidden');
+                    audiomackNotice.classList.add('hidden');
+                }
+            }
+
             function syncCurrentTrackMetadata(trackIndex) {
                 if (!widget) return;
                 widget.getDuration((dur) => {
-                    if (typeof dur === 'number' && dur > 0) {
-                        currentDurationMs = dur;
-                    }
+                    if (typeof dur === 'number' && dur > 0) currentDurationMs = dur;
                 });
 
                 widget.getCurrentSound((sound) => {
                     const target = playlist[trackIndex];
-                    if (!target) return;
-
+                    if (!target || target.source !== 'soundcloud') return;
                     if (sound) {
-                        if (sound.title) {
-                            target.title = sound.title;
-                        }
-                        if (sound.user && sound.user.username) {
-                            target.artist = sound.user.username;
-                        }
-                        if (sound.artwork_url) {
-                            target.artwork = sound.artwork_url.replace('-large', '-t500x500');
-                        }
+                        if (sound.title) target.title = sound.title;
+                        if (sound.user && sound.user.username) target.artist = sound.user.username;
+                        if (sound.artwork_url) target.artwork = sound.artwork_url.replace('-large', '-t500x500');
                         savePlaylistToStorage();
                         renderPlaylist();
                     }
-
                     updateMediaSessionMetadata(target);
                 });
             }
@@ -822,12 +855,29 @@
                 currentTrackIndex = index;
                 currentDurationMs = 0;
                 const targetTrack = playlist[currentTrackIndex];
+                const source = targetTrack.source || detectSource(targetTrack.url) || 'soundcloud';
+                targetTrack.source = source;
+
                 renderPlaylist();
                 updateMediaSessionMetadata(targetTrack);
 
-                if (shouldPlay) {
-                    ensureSilentAudioKeepAlive();
+                if (shouldPlay) ensureSilentAudioKeepAlive();
+
+                if (source === 'audiomack') {
+                    // SoundCloud pausieren, damit nichts doppelt läuft
+                    if (isWidgetReady && widget) {
+                        try { widget.pause(); } catch {}
+                    }
+                    switchVisiblePlayer('audiomack');
+                    const embedUrl = buildAudiomackEmbedUrl(targetTrack.url);
+                    amIframeElement.src = embedUrl;
+                    syncPlayPauseUI(false);
+                    updateStatus('Audiomack: ' + truncateText(targetTrack.title, 20), 'ready');
+                    return;
                 }
+
+                // SoundCloud aktivieren
+                switchVisiblePlayer('soundcloud');
 
                 if (loadedUrl === targetTrack.url && isWidgetReady) {
                     runOnWidget((w) => {
@@ -883,10 +933,7 @@
                     if (isAdvancing) return;
                     isAdvancing = true;
                     clearTimeout(advanceLockTimer);
-                    advanceLockTimer = setTimeout(() => {
-                        isAdvancing = false;
-                    }, 2000);
-
+                    advanceLockTimer = setTimeout(() => { isAdvancing = false; }, 2000);
                     loopCount += 1;
                     loopCounterDisplay.textContent = loopCount;
                 } else {
@@ -895,10 +942,9 @@
                 }
 
                 if (fromAutoEnd && isSingleSongLoop) {
-                    runOnWidget((w) => {
-                        w.seekTo(0);
-                        w.play();
-                    });
+                    if (getActiveSource() === 'soundcloud') {
+                        runOnWidget((w) => { w.seekTo(0); w.play(); });
+                    }
                     return;
                 }
 
@@ -908,10 +954,9 @@
                         updateStatus('Beendet', 'paused');
                         return;
                     }
-                    runOnWidget((w) => {
-                        w.seekTo(0);
-                        w.play();
-                    });
+                    if (getActiveSource() === 'soundcloud') {
+                        runOnWidget((w) => { w.seekTo(0); w.play(); });
+                    }
                     return;
                 }
 
@@ -931,10 +976,11 @@
                 clearTimeout(advanceLockTimer);
 
                 if (playlist.length === 1) {
-                    runOnWidget((w) => {
-                        w.seekTo(0);
-                        w.play();
-                    });
+                    if (getActiveSource() === 'soundcloud') {
+                        runOnWidget((w) => { w.seekTo(0); w.play(); });
+                    } else {
+                        playTrackAtIndex(0, true);
+                    }
                     return;
                 }
                 const prevIndex = currentTrackIndex - 1 >= 0 ? currentTrackIndex - 1 : playlist.length - 1;
@@ -944,13 +990,12 @@
             function startBackgroundWatchdog() {
                 clearInterval(watchdogInterval);
                 watchdogInterval = setInterval(() => {
+                    if (getActiveSource() !== 'soundcloud') return;
                     if (!isPlaying || !isWidgetReady || !widget || isAdvancing) return;
 
                     try {
                         widget.getDuration((dur) => {
-                            if (typeof dur === 'number' && dur > 0) {
-                                currentDurationMs = dur;
-                            }
+                            if (typeof dur === 'number' && dur > 0) currentDurationMs = dur;
                             if (currentDurationMs <= 0) return;
 
                             widget.getPosition((pos) => {
@@ -975,9 +1020,7 @@
                 playlist.splice(targetIndex, 0, movedItem);
 
                 const newCurrentIdx = playlist.findIndex(t => t.url === currentUrl);
-                if (newCurrentIdx !== -1) {
-                    currentTrackIndex = newCurrentIdx;
-                }
+                if (newCurrentIdx !== -1) currentTrackIndex = newCurrentIdx;
 
                 savePlaylistToStorage();
                 renderPlaylist();
@@ -990,11 +1033,12 @@
 
                 playlist.forEach((track, index) => {
                     const isActive = index === currentTrackIndex;
+                    const isAM = (track.source || detectSource(track.url)) === 'audiomack';
 
                     const li = document.createElement('li');
                     li.className = `flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-xs transition-all ${
                         isActive
-                            ? 'bg-sc-orange/15 border-sc-orange/40 text-white'
+                            ? (isAM ? 'bg-amber-500/15 border-amber-500/40 text-white' : 'bg-sc-orange/15 border-sc-orange/40 text-white')
                             : 'bg-zinc-900/80 border-zinc-800/80 text-zinc-300 hover:bg-zinc-800/80'
                     }`;
 
@@ -1004,23 +1048,25 @@
 
                     const badge = document.createElement('span');
                     badge.className = `w-5 h-5 rounded-lg flex items-center justify-center text-[11px] font-bold shrink-0 ${
-                        isActive ? 'bg-sc-orange text-white' : 'bg-zinc-800 text-zinc-400'
+                        isActive ? (isAM ? 'bg-amber-500 text-zinc-950' : 'bg-sc-orange text-white') : 'bg-zinc-800 text-zinc-400'
                     }`;
                     badge.textContent = index + 1;
+
+                    const sourceTag = document.createElement('span');
+                    sourceTag.className = `px-1.5 py-0.5 rounded text-[9px] font-bold uppercase shrink-0 ${
+                        isAM
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                            : 'bg-sc-orange/20 text-sc-orange border border-sc-orange/30'
+                    }`;
+                    sourceTag.textContent = isAM ? 'AM' : 'SC';
 
                     const titleSpan = document.createElement('span');
                     titleSpan.className = 'truncate font-medium';
                     titleSpan.textContent = track.title;
 
                     playTrigger.appendChild(badge);
+                    playTrigger.appendChild(sourceTag);
                     playTrigger.appendChild(titleSpan);
-
-                    if (isActive) {
-                        const activeTag = document.createElement('span');
-                        activeTag.className = 'px-2 py-0.5 rounded-md bg-sc-orange/25 text-sc-orange border border-sc-orange/30 text-[10px] font-semibold shrink-0';
-                        activeTag.textContent = 'Aktiv';
-                        playTrigger.appendChild(activeTag);
-                    }
 
                     playTrigger.addEventListener('click', () => {
                         ensureSilentAudioKeepAlive();
@@ -1032,49 +1078,30 @@
 
                     const upBtn = document.createElement('button');
                     upBtn.type = 'button';
-                    upBtn.title = 'Nach oben verschieben';
+                    upBtn.title = 'Nach oben';
                     upBtn.disabled = index === 0;
-                    upBtn.className = `p-1.5 rounded-lg transition-colors ${
-                        index === 0 ? 'text-zinc-700 cursor-not-allowed' : 'text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer'
-                    }`;
+                    upBtn.className = `p-1.5 rounded-lg transition-colors ${index === 0 ? 'text-zinc-700 cursor-not-allowed' : 'text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer'}`;
                     upBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`;
                     upBtn.addEventListener('click', () => moveTrack(index, -1));
 
                     const downBtn = document.createElement('button');
                     downBtn.type = 'button';
-                    downBtn.title = 'Nach unten verschieben';
+                    downBtn.title = 'Nach unten';
                     downBtn.disabled = index === playlist.length - 1;
-                    downBtn.className = `p-1.5 rounded-lg transition-colors ${
-                        index === playlist.length - 1 ? 'text-zinc-700 cursor-not-allowed' : 'text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer'
-                    }`;
+                    downBtn.className = `p-1.5 rounded-lg transition-colors ${index === playlist.length - 1 ? 'text-zinc-700 cursor-not-allowed' : 'text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer'}`;
                     downBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
                     downBtn.addEventListener('click', () => moveTrack(index, 1));
 
-                    const playBtn = document.createElement('button');
-                    playBtn.type = 'button';
-                    playBtn.title = 'Diesen Track abspielen';
-                    playBtn.className = 'p-1.5 rounded-lg text-zinc-400 hover:text-sc-orange hover:bg-zinc-800 transition-colors cursor-pointer';
-                    playBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
-                    playBtn.addEventListener('click', () => {
-                        ensureSilentAudioKeepAlive();
-                        playTrackAtIndex(index, true);
-                    });
-
                     const deleteBtn = document.createElement('button');
                     deleteBtn.type = 'button';
-                    deleteBtn.title = 'Track entfernen';
+                    deleteBtn.title = 'Entfernen';
                     deleteBtn.disabled = playlist.length <= 1;
-                    deleteBtn.className = `p-1.5 rounded-lg transition-colors ${
-                        playlist.length <= 1
-                            ? 'text-zinc-700 cursor-not-allowed'
-                            : 'text-zinc-400 hover:text-red-400 hover:bg-zinc-800 cursor-pointer'
-                    }`;
+                    deleteBtn.className = `p-1.5 rounded-lg transition-colors ${playlist.length <= 1 ? 'text-zinc-700 cursor-not-allowed' : 'text-zinc-400 hover:text-red-400 hover:bg-zinc-800 cursor-pointer'}`;
                     deleteBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
                     deleteBtn.addEventListener('click', () => removeTrackAtIndex(index));
 
                     actions.appendChild(upBtn);
                     actions.appendChild(downBtn);
-                    actions.appendChild(playBtn);
                     actions.appendChild(deleteBtn);
 
                     li.appendChild(playTrigger);
@@ -1088,30 +1115,20 @@
                 const wasCurrent = index === currentTrackIndex;
                 playlist.splice(index, 1);
 
-                if (index < currentTrackIndex) {
-                    currentTrackIndex -= 1;
-                } else if (currentTrackIndex >= playlist.length) {
-                    currentTrackIndex = 0;
-                }
+                if (index < currentTrackIndex) currentTrackIndex -= 1;
+                else if (currentTrackIndex >= playlist.length) currentTrackIndex = 0;
 
                 savePlaylistToStorage();
                 renderPlaylist();
 
-                if (wasCurrent) {
-                    playTrackAtIndex(currentTrackIndex, isPlaying);
-                } else {
-                    updateMediaSessionMetadata(playlist[currentTrackIndex]);
-                }
+                if (wasCurrent) playTrackAtIndex(currentTrackIndex, isPlaying);
+                else updateMediaSessionMetadata(playlist[currentTrackIndex]);
             }
 
             function initSoundCloudWidget(retryCount = 0) {
                 if (typeof SC === 'undefined' || !SC.Widget) {
-                    if (retryCount < 30) {
-                        setTimeout(() => initSoundCloudWidget(retryCount + 1), 150);
-                    } else {
-                        updateStatus('API Ladefehler', 'error');
-                        showMessage('SoundCloud Widget API konnte nicht geladen werden.', 'error');
-                    }
+                    if (retryCount < 30) setTimeout(() => initSoundCloudWidget(retryCount + 1), 150);
+                    else updateStatus('API Ladefehler', 'error');
                     return;
                 }
 
@@ -1123,7 +1140,9 @@
                         flushPendingCommands();
 
                         const firstTrack = playlist[0];
-                        if (firstTrack && firstTrack.url !== DEFAULT_TRACK.url) {
+                        if (firstTrack && firstTrack.source === 'audiomack') {
+                            playTrackAtIndex(0, false);
+                        } else if (firstTrack && firstTrack.url !== DEFAULT_TRACK.url) {
                             playTrackAtIndex(0, false);
                         } else {
                             syncCurrentTrackMetadata(0);
@@ -1132,36 +1151,34 @@
                     });
 
                     widget.bind(SC.Widget.Events.PLAY, () => {
+                        if (getActiveSource() !== 'soundcloud') return;
                         isAdvancing = false;
                         errorSkipCount = 0;
                         syncPlayPauseUI(true);
                         const activeTrack = playlist[currentTrackIndex];
-                        const title = activeTrack?.title || 'Track';
-                        updateStatus('Spielt: ' + truncateText(title, 22), 'playing');
+                        updateStatus('Spielt: ' + truncateText(activeTrack?.title || 'Track', 22), 'playing');
                         updateMediaSessionMetadata(activeTrack);
                     });
 
                     widget.bind(SC.Widget.Events.PAUSE, () => {
+                        if (getActiveSource() !== 'soundcloud') return;
                         syncPlayPauseUI(false);
                         updateStatus('Pausiert', 'paused');
                     });
 
                     widget.bind(SC.Widget.Events.PLAY_PROGRESS, (data) => {
-                        if (!data) return;
+                        if (getActiveSource() !== 'soundcloud' || !data) return;
                         const nearRelativeEnd = typeof data.relativePosition === 'number' && data.relativePosition >= 0.995;
-                        const nearMsEnd = currentDurationMs > 0 && typeof data.currentPosition === 'number' &&
-                            (currentDurationMs - data.currentPosition) <= 800;
-
-                        if (nearRelativeEnd || nearMsEnd) {
-                            advanceToNextTrack(true);
-                        }
+                        const nearMsEnd = currentDurationMs > 0 && typeof data.currentPosition === 'number' && (currentDurationMs - data.currentPosition) <= 800;
+                        if (nearRelativeEnd || nearMsEnd) advanceToNextTrack(true);
                     });
 
                     widget.bind(SC.Widget.Events.FINISH, () => {
-                        advanceToNextTrack(true);
+                        if (getActiveSource() === 'soundcloud') advanceToNextTrack(true);
                     });
 
                     widget.bind(SC.Widget.Events.ERROR, () => {
+                        if (getActiveSource() !== 'soundcloud') return;
                         isWidgetReady = true;
                         flushPendingCommands();
                         updateStatus('Track-Fehler', 'error');
@@ -1172,82 +1189,70 @@
                             setTimeout(() => advanceToNextTrack(false), 600);
                         } else {
                             syncPlayPauseUI(false);
-                            showMessage('Track konnte nicht geladen werden (evtl. im Embed blockiert).', 'error');
+                            showMessage('Track konnte nicht geladen werden.', 'error');
                         }
                     });
 
                     setupMediaSessionHandlers();
                     startBackgroundWatchdog();
-                } catch (err) {
-                    console.error('Widget Initialisierungsfehler:', err);
+                } catch {
                     updateStatus('Player-Fehler', 'error');
                 }
             }
 
             function exportPlaylistAsJson() {
                 const exportPayload = {
-                    app: 'SoundCloud Playlist Looper',
+                    app: 'SoundCloud & Audiomack Playlist Looper',
                     exportedAt: new Date().toISOString(),
                     trackCount: playlist.length,
                     tracks: playlist.map(t => ({
                         title: t.title,
                         artist: t.artist || '',
+                        source: t.source || detectSource(t.url) || 'soundcloud',
                         url: t.url
                     }))
                 };
 
-                const jsonString = JSON.stringify(exportPayload, null, 2);
-                const blob = new Blob([jsonString], { type: 'application/json' });
+                const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
                 const downloadUrl = URL.createObjectURL(blob);
-
                 const a = document.createElement('a');
                 a.href = downloadUrl;
-                a.download = 'soundcloud-playlist.json';
+                a.download = 'soundcloud-audiomack-playlist.json';
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
                 URL.revokeObjectURL(downloadUrl);
-
                 showMessage(`Playlist mit ${playlist.length} Track(s) als JSON exportiert.`, 'success');
             }
 
             function handleImportFile(event) {
                 const file = event.target.files?.[0];
                 if (!file) return;
-
                 const reader = new FileReader();
                 reader.onload = (e) => {
                     try {
                         const parsed = JSON.parse(e.target.result);
                         const rawTracks = Array.isArray(parsed) ? parsed : parsed?.tracks;
-
                         if (!Array.isArray(rawTracks) || rawTracks.length === 0) {
-                            throw new Error('Keine gültige Track-Liste in der Datei gefunden.');
+                            throw new Error('Keine gültige Track-Liste gefunden.');
                         }
-
                         const importedTracks = rawTracks
-                            .filter(item => item && typeof item.url === 'string' && isValidSoundCloudUrl(item.url))
+                            .filter(item => item && typeof item.url === 'string' && isValidSupportedUrl(item.url))
                             .map(item => ({
                                 url: item.url.trim(),
-                                title: typeof item.title === 'string' && item.title.trim()
-                                    ? item.title.trim()
-                                    : extractSlugTitle(item.url),
-                                artist: typeof item.artist === 'string' && item.artist.trim()
-                                    ? item.artist.trim()
-                                    : extractArtistFromUrl(item.url),
+                                source: item.source || detectSource(item.url) || 'soundcloud',
+                                title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : extractSlugTitle(item.url),
+                                artist: typeof item.artist === 'string' && item.artist.trim() ? item.artist.trim() : extractArtistFromUrl(item.url),
                                 artwork: ''
                             }));
-
                         if (importedTracks.length === 0) {
-                            throw new Error('Die Datei enthält keine gültigen SoundCloud-URLs.');
+                            throw new Error('Keine gültigen SoundCloud- oder Audiomack-URLs enthalten.');
                         }
-
                         playlist = importedTracks;
                         currentTrackIndex = 0;
                         savePlaylistToStorage();
                         renderPlaylist();
-                        showMessage(`${importedTracks.length} Track(s) erfolgreich importiert!`, 'success');
-
+                        showMessage(`${importedTracks.length} Track(s) importiert!`, 'success');
                         ensureSilentAudioKeepAlive();
                         playTrackAtIndex(0, true);
                     } catch (err) {
@@ -1256,12 +1261,6 @@
                         importFileInput.value = '';
                     }
                 };
-
-                reader.onerror = () => {
-                    showMessage('Datei konnte nicht gelesen werden.', 'error');
-                    importFileInput.value = '';
-                };
-
                 reader.readAsText(file);
             }
 
@@ -1269,14 +1268,16 @@
                 e.preventDefault();
                 ensureSilentAudioKeepAlive();
                 const rawUrl = urlInput.value.trim();
+                const source = detectSource(rawUrl);
 
-                if (!isValidSoundCloudUrl(rawUrl)) {
-                    showMessage('Bitte gib eine gültige SoundCloud-URL ein (z. B. https://soundcloud.com/kuenstler/song).', 'error');
+                if (!source) {
+                    showMessage('Bitte gib eine gültige SoundCloud- oder Audiomack-URL ein.', 'error');
                     return;
                 }
 
                 const newTrack = {
                     url: rawUrl,
+                    source,
                     title: extractSlugTitle(rawUrl),
                     artist: extractArtistFromUrl(rawUrl),
                     artwork: ''
@@ -1287,14 +1288,16 @@
                 urlInput.value = '';
                 renderPlaylist();
                 updateMediaSessionMetadata(playlist[currentTrackIndex]);
-                showMessage('Track zur Playlist hinzugefügt.', 'success');
+                showMessage(`${source === 'audiomack' ? 'Audiomack' : 'SoundCloud'}-Track zur Playlist hinzugefügt.`, 'success');
             });
 
             playPauseBtn.addEventListener('click', () => {
                 ensureSilentAudioKeepAlive();
-                runOnWidget((w) => {
-                    w.toggle();
-                });
+                if (getActiveSource() === 'soundcloud') {
+                    runOnWidget((w) => w.toggle());
+                } else {
+                    showMessage('Nutze Play/Pause direkt im Audiomack-Player oben.', 'info');
+                }
             });
 
             prevTrackBtn.addEventListener('click', () => {
@@ -1321,7 +1324,6 @@
             singleLoopToggle.addEventListener('click', () => {
                 isSingleSongLoop = !isSingleSongLoop;
                 singleLoopToggle.setAttribute('aria-checked', String(isSingleSongLoop));
-
                 if (isSingleSongLoop) {
                     singleLoopToggle.classList.remove('bg-zinc-700');
                     singleLoopToggle.classList.add('bg-sc-orange');
@@ -1344,7 +1346,6 @@
             autoRepeatToggle.addEventListener('click', () => {
                 isAutoRepeatEnabled = !isAutoRepeatEnabled;
                 autoRepeatToggle.setAttribute('aria-checked', String(isAutoRepeatEnabled));
-
                 if (isAutoRepeatEnabled) {
                     autoRepeatToggle.classList.remove('bg-zinc-700');
                     autoRepeatToggle.classList.add('bg-sc-orange');
